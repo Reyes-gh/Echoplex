@@ -94,7 +94,7 @@ public sealed partial class MainViewModel
         if (Library.Find(path) is not { } song || song.TrackGain != null) return; // las que traen ReplayGain ya lo dicen
         bool first = LoudnessStore.Get(song) == null;
         LoudnessStore.Put(song, lufs, peak, seconds);
-        LoudnessStore.Save();
+        Task.Run(LoudnessStore.Save); // escribe el archivo entero: fuera del hilo de la interfaz
         if (first) Player.RefreshGain(); // si es la siguiente ya preparada, que entre con su volumen
     }
 

@@ -1015,6 +1015,12 @@ public partial class MainWindow : Window
         if ((sender as FrameworkElement)?.DataContext is GroupHeader g) _vm.EnsureGroupCover(g);
     }
 
+    // las filas se reutilizan al desplazarse: una cabecera puede pasar a otro disco sin volver a cargarse
+    private void Group_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is GroupHeader g && sender is FrameworkElement { IsLoaded: true }) _vm.EnsureGroupCover(g);
+    }
+
     private void GroupPlay_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is GroupHeader g) _vm.PlayGroup(g);

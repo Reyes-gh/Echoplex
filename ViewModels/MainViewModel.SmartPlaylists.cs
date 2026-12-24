@@ -9,13 +9,19 @@ namespace Echoplex.ViewModels;
 public sealed partial class MainViewModel
 {
     /// <summary>Las canciones que cumplen las reglas, en su orden y hasta su límite.</summary>
-    public List<Song> SmartSongs(SmartRules r)
+    public List<Song> SmartSongs(SmartRules r) => SmartSongs(r, r.Limit);
+
+    /// <summary>La carpeta de sus reglas no está ahora mismo (el disco desconectado, o renombrada).</summary>
+    private bool SmartScopeMissing(SmartRules r) => r.Scope == SmartRules.ScopeFolder && r.ScopeValue is { Length: > 0 } f && !Library.HasFolder(f);
+
+    private List<Song> SmartSongs(SmartRules r, int limit)
     {
+        if (SmartScopeMissing(r)) return new List<Song>(); // antes entraba toda la biblioteca
         IEnumerable<Song> songs = r.Scope switch
         {
             SmartRules.ScopeArtist when r.ScopeValue is { Length: > 0 } a => Library.SongsByArtist(a),
             SmartRules.ScopeGenre when r.ScopeValue is { Length: > 0 } g => Library.SongsByGenre(g),
-            SmartRules.ScopeFolder when r.ScopeValue is { Length: > 0 } f && Library.HasFolder(f) => Library.SongsUnder(f),
+            SmartRules.ScopeFolder when r.ScopeValue is { Length: > 0 } f => Library.SongsUnder(f),
             _ => Library.Songs,
         };
         var now = DateTime.Now;
@@ -42,19 +48,22 @@ public sealed partial class MainViewModel
                 .ThenBy(s => s.Album, NaturalComparer.Instance).ThenBy(s => s.DiscNumber).ThenBy(s => s.TrackNumber),
             _ => songs.OrderByDescending(Plays),
         };
-        if (r.Limit > 0) songs = songs.Take(r.Limit);
+        if (limit > 0) songs = songs.Take(limit);
         return songs.ToList();
     }
 
     /// <summary>Rehace una playlist inteligente con lo que dan sus reglas ahora (al abrirla, al sonar, al cambiar la biblioteca).</summary>
-    public void RefreshSmart(Playlist p)
+    /// <param name="newRules">Se acaban de cambiar sus reglas: se rellena entera de nuevo.</param>
+    public void RefreshSmart(Playlist p, bool newRules = false)
     {
-        if (p.Smart is not { } rules) return;
-        // el orden aleatorio no se rebaraja a cada vistazo: solo si cambió lo que entra
-        if (rules.Order == SmartRules.OrderRandom)
+        if (p.Smart is not { } rules || SmartScopeMissing(rules) || Library.Songs.Count == 0) return; // sin su carpeta (o su disco) a mano, se queda como estaba
+        // el orden aleatorio no se rebaraja a cada vistazo: solo si alguna ya no cumple las reglas o faltan (con un límite,
+        // dos sorteos nunca dan las mismas, así que se mira contra todas las que pueden entrar)
+        if (rules.Order == SmartRules.OrderRandom && !newRules)
         {
-            var now = SmartSongs(rules).Select(s => s.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (now.SetEquals(p.Songs)) return;
+            var eligible = SmartSongs(rules, 0).Select(s => s.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            int wanted = rules.Limit > 0 ? Math.Min(rules.Limit, eligible.Count) : eligible.Count;
+            if (p.Songs.Count == wanted && p.Songs.All(eligible.Contains)) return;
         }
         UserData.SetSongs(p, SmartSongs(rules).Select(s => s.Path).ToList());
     }
@@ -76,7 +85,7 @@ public sealed partial class MainViewModel
     {
         if (p.Name != name) UserData.RenamePlaylist(p, name);
         UserData.SetRules(p, rules);
-        RefreshSmart(p);
+        RefreshSmart(p, newRules: true);
         if (CurrentPage is SongListPage { Playlist: { } cur } && cur == p) OpenPlaylist(p, replace: true);
     }
 

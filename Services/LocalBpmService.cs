@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Windows.Threading;
 using Echoplex.Models;
@@ -25,8 +26,10 @@ public sealed class LocalBpmService
 
     private readonly Dispatcher _ui;
     private readonly string _file = Path.Combine(SettingsStore.DataDirectory, "bpm-local.json");
-    private readonly Dictionary<string, Entry> _cache;
-    private readonly object _lock = new();
+    // sin cerrojo: lo consulta el hilo de audio al enlazar canciones, que no puede esperar al de prioridad mínima
+    private readonly ConcurrentDictionary<string, Entry> _cache;
+    private readonly object _lock = new();     // _all e _index
+    private readonly object _saveLock = new(); // un guardado cada vez
     private readonly SemaphoreSlim _signal = new(0);
     private List<Song> _all = new();
     private int _index;
@@ -41,17 +44,16 @@ public sealed class LocalBpmService
     public LocalBpmService(Dispatcher ui)
     {
         _ui = ui;
-        try { _cache = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(_file)) ?? new(); }
-        catch { _cache = new(); }
-        _cache = new Dictionary<string, Entry>(_cache, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, Entry> saved;
+        try { saved = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(_file)) ?? new(); }
+        catch { saved = new(); }
+        _cache = new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, entry) in saved) _cache[path] = entry;
     }
 
     /// <summary>Lo calculado de esta canción, si es de este mismo archivo (si cambió, se vuelve a calcular).</summary>
-    private Entry? Get(Song s)
-    {
-        lock (_lock)
-            return _cache.TryGetValue(s.Path, out var e) && e.Len == s.Length && e.Ticks == s.LastWriteTicks ? e : null;
-    }
+    private Entry? Get(Song s) =>
+        _cache.TryGetValue(s.Path, out var e) && e.Len == s.Length && e.Ticks == s.LastWriteTicks ? e : null;
 
     /// <summary>Lo que se enseña: el BPM redondeado (0 si no se pudo calcular) y si es seguro.</summary>
     private static (uint bpm, bool sure) Shown(Entry e) =>
@@ -113,21 +115,26 @@ public sealed class LocalBpmService
         while (true)
         {
             Song? song = null;
-            if (_enabled)
-                lock (_lock)
-                    while (_index < _all.Count)
-                    {
-                        var c = _all[_index++];
-                        if (Needs(c)) { song = c; break; }
-                    }
+            while (_enabled && song == null)
+            {
+                Song c;
+                lock (_lock) // canción a canción: la interfaz también lo pide y no puede esperar a toda la vuelta
+                {
+                    if (_index >= _all.Count) break;
+                    c = _all[_index++];
+                }
+                if (Needs(c)) song = c;
+            }
             if (song == null)
             {
                 Save();
                 _signal.Wait();
                 continue;
             }
-            // ilegible: se apunta igual (sin BPM) para no volver a intentarlo en cada arranque
-            Put(song, Analyze(song.Path) ?? new BpmEstimate(0, 0));
+            // ilegible: se apunta igual (sin BPM) para no volver a intentarlo en cada arranque; salvo que ya no esté (un disco
+            // desconectado a medias), que no dice nada de la canción
+            if (Analyze(song.Path) is { } estimate) Put(song, estimate);
+            else if (File.Exists(song.Path)) Put(song, new BpmEstimate(0, 0));
             Thread.Sleep(30);
         }
     }
@@ -140,7 +147,7 @@ public sealed class LocalBpmService
     public bool Wants(string path)
     {
         if (!_enabled || OnlineLibrary.IsOnline(path)) return false;
-        lock (_lock) return !_cache.ContainsKey(path);
+        return !_cache.ContainsKey(path);
     }
 
     /// <summary>
@@ -223,8 +230,10 @@ public sealed class LocalBpmService
         if (OnlineLibrary.OpenDownloaded(path, ct) is not { } stream) return null;
         try
         {
+            const long Ahead = 1 << 20;
+            stream.WaitAhead(Ahead);
             using var reader = AudioOutput.OpenForAnalysis(stream);
-            var estimate = Measure(reader, ct);
+            var estimate = Measure(reader, ct, () => stream.WaitAhead(Ahead));
             return stream.GaveUp || ct.IsCancellationRequested ? null : estimate ?? new BpmEstimate(0, 0);
         }
         catch
@@ -238,14 +247,16 @@ public sealed class LocalBpmService
     }
 
     /// <summary>Decodifica lo que queda del lector y calcula su tempo; null si es muy corto.</summary>
-    private static BpmEstimate? Measure(WaveStream reader, CancellationToken ct)
+    private static BpmEstimate? Measure(WaveStream reader, CancellationToken ct, Action? beforeRead = null)
     {
         var estimator = new BpmEstimator(reader.WaveFormat.SampleRate, reader.WaveFormat.Channels);
         var samples = reader.ToSampleProvider();
         var buf = new float[reader.WaveFormat.SampleRate * reader.WaveFormat.Channels / 2];
-        int n;
-        while ((n = samples.Read(buf, 0, buf.Length)) > 0)
+        while (true)
         {
+            beforeRead?.Invoke();
+            int n = samples.Read(buf, 0, buf.Length);
+            if (n <= 0) break;
             ct.ThrowIfCancellationRequested();
             LightMode.Sync();
             estimator.Add(buf.AsSpan(0, n));
@@ -263,11 +274,8 @@ public sealed class LocalBpmService
     private void Put(Song song, BpmEstimate estimate)
     {
         var entry = new Entry { Len = song.Length, Ticks = song.LastWriteTicks, Bpm = Math.Round(estimate.Bpm, 2), Conf = Math.Round(estimate.Confidence, 3) };
-        lock (_lock)
-        {
-            _cache[song.Path] = entry;
-            _unsaved++;
-        }
+        _cache[song.Path] = entry;
+        int unsaved = Interlocked.Increment(ref _unsaved);
         var (bpm, sure) = Shown(entry);
         if (_enabled && bpm > 0)
             _ui.BeginInvoke(DispatcherPriority.Background, () =>
@@ -275,28 +283,25 @@ public sealed class LocalBpmService
                 song.LocalBpm = bpm;
                 song.LocalBpmSure = sure;
             });
-        if (_unsaved >= 25) Save();
+        if (unsaved >= 25) Task.Run(Save); // desde aquí no: puede ser el hilo de la interfaz
     }
 
     private void Save()
     {
-        string json;
-        lock (_lock)
+        lock (_saveLock)
         {
-            if (_unsaved == 0) return;
-            _unsaved = 0;
-            json = JsonSerializer.Serialize(_cache);
-        }
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-            var tmp = _file + ".tmp";
-            File.WriteAllText(tmp, json);
-            File.Move(tmp, _file, overwrite: true);
-        }
-        catch
-        {
-            lock (_lock) _unsaved++; // se guardará la próxima vez
+            if (Interlocked.Exchange(ref _unsaved, 0) == 0) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+                var tmp = _file + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(new Dictionary<string, Entry>(_cache)));
+                File.Move(tmp, _file, overwrite: true);
+            }
+            catch
+            {
+                Interlocked.Increment(ref _unsaved); // se guardará la próxima vez
+            }
         }
     }
 }

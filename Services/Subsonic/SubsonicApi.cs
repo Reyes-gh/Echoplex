@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using Echoplex.Models;
 
 namespace Echoplex.Services.Subsonic;
@@ -12,6 +13,7 @@ public sealed partial class SubsonicServer
     {
         var ix = Index;
         var root = SubsonicWriter.Ok();
+        _albumGains.Clear();
         switch (method)
         {
             case "ping":
@@ -121,11 +123,6 @@ public sealed partial class SubsonicServer
                     list.AddItem(SongNode("song", s.s));
                 break;
             }
-            case "search3":
-            case "search2":
-                Search(root.Child(method == "search3" ? "searchResult3" : "searchResult2"), ix, req, id3: method == "search3");
-                break;
-
             // ---------- por carpetas ----------
             case "getindexes":
                 Indexes(root.Child("indexes").Set("ignoredArticles", IgnoredArticles).Set("lastModified", new DateTimeOffset(ix.Built).ToUnixTimeMilliseconds()), ix, req);
@@ -181,7 +178,7 @@ public sealed partial class SubsonicServer
                 {
                     p = PlaylistById(existing) ?? throw new InvalidOperationException("No existe esa playlist");
                     if (p.IsSmart) return SubsonicWriter.Error(50, "Es una playlist inteligente: se rellena sola");
-                    _host.UserData.SetSongs(p, songs.Select(s => s.Path).ToList());
+                    _host.UserData.SetSongs(p, KeepMissing(p.Songs, songs.Select(s => s.Path).ToList(), path => _host.Library.Find(path) != null));
                     if (req["name"] is { Length: > 0 } rename) _host.UserData.RenamePlaylist(p, rename);
                 }
                 else
@@ -204,7 +201,7 @@ public sealed partial class SubsonicServer
                 }
                 var remove = req.All("songIndexToRemove").Select(x => int.TryParse(x, out var i) ? i : -1).Where(i => i >= 0).ToHashSet();
                 if (remove.Count > 0)
-                    _host.UserData.SetSongs(p, p.Songs.Where((_, i) => !remove.Contains(i)).ToList());
+                    _host.UserData.SetSongs(p, RemoveShown(p.Songs, remove, path => _host.Library.Find(path) != null));
                 var add = req.All("songIdToAdd").Select(ix.SongById).Where(s => s != null).Cast<Song>().ToList();
                 if (add.Count > 0) _host.UserData.AddToPlaylist(p, add);
                 break;
@@ -277,6 +274,23 @@ public sealed partial class SubsonicServer
         return root;
     }
 
+    // El móvil no ve las canciones ausentes (PlaylistNode usa Resolve): sus índices cuentan solo las presentes
+    private static List<string> RemoveShown(IReadOnlyList<string> paths, ISet<int> shown, Func<string, bool> present)
+    {
+        int i = 0;
+        return paths.Where(path => !present(path) || !shown.Contains(i++)).ToList();
+    }
+
+    // al reordenar o sustituir, las ausentes (que el móvil no puede mandar) se quedan donde estaban
+    private static List<string> KeepMissing(IReadOnlyList<string> old, IReadOnlyList<string> sent, Func<string, bool> present)
+    {
+        var result = sent.ToList();
+        var have = new HashSet<string>(sent, StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < old.Count; i++)
+            if (!present(old[i]) && !have.Contains(old[i])) result.Insert(Math.Min(i, result.Count), old[i]);
+        return result;
+    }
+
     private static SubsonicNode NotFound(string what) => SubsonicWriter.Error(70, $"No existe ese {what}");
 
     private static int Int(HttpLite.Request req, string key, int fallback, int max) =>
@@ -286,9 +300,12 @@ public sealed partial class SubsonicServer
     // Elementos
     // ======================================================================
 
-    private SubsonicNode SongNode(string name, Song s)
+    // sonoridad de cada álbum: una vez por petición (se vacía al empezar; todo en el hilo de la interfaz)
+    private readonly Dictionary<string, (double? gain, double? peak)> _albumGains = new();
+
+    private SubsonicNode SongNode(string name, Song s, SubsonicIndex? at = null)
     {
-        var ix = Index;
+        var ix = at ?? Index;
         var stat = _host.UserData.GetStat(s.Path);
         double seconds = s.Duration?.TotalSeconds ?? 0;
         var albumId = ix.AlbumIdOf(s);
@@ -323,7 +340,16 @@ public sealed partial class SubsonicServer
             .Set("type", "music")
             .Set("mediaType", "song");
         // el volumen que Echoplex conoce (etiquetas ReplayGain o medido), para que la app normalice igual que el PC
-        var (tg, tp, ag, ap) = Normalization.Raw(s, ix.AlbumById(albumId)?.Songs ?? new List<Song>());
+        var (tg, tp, ag, ap) = Normalization.Raw(s, Array.Empty<Song>());
+        if (ag == null && albumId != null)
+        {
+            if (!_albumGains.TryGetValue(albumId, out var whole))
+            {
+                var raw = Normalization.Raw(s, ix.AlbumById(albumId)?.Songs ?? new List<Song>());
+                _albumGains[albumId] = whole = raw.albumGain == null ? default : (raw.albumGain, raw.albumPeak);
+            }
+            if (whole.gain != null) (ag, ap) = whole;
+        }
         if (tg != null || ag != null)
         {
             var rg = n.Child("replayGain");
@@ -335,9 +361,9 @@ public sealed partial class SubsonicServer
         return n;
     }
 
-    private SubsonicNode AlbumNode(string name, AlbumInfo a)
+    private SubsonicNode AlbumNode(string name, AlbumInfo a, SubsonicIndex? at = null)
     {
-        var ix = Index;
+        var ix = at ?? Index;
         var id = ix.AlbumIdOf(a);
         double seconds = a.Songs.Sum(s => s.Duration?.TotalSeconds ?? 0);
         var stats = a.Songs.Select(s => _host.UserData.GetStat(s.Path)).Where(st => st != null).ToList();
@@ -362,9 +388,9 @@ public sealed partial class SubsonicServer
     }
 
     /// <summary>Un álbum como carpeta (para las llamadas «por carpetas»: getAlbumList, search2).</summary>
-    private SubsonicNode AlbumAsDir(AlbumInfo a)
+    private SubsonicNode AlbumAsDir(AlbumInfo a, SubsonicIndex? at = null)
     {
-        var ix = Index;
+        var ix = at ?? Index;
         return new SubsonicNode("album")
             .Set("id", ix.DirId(a.Directory))
             .Set("parent", ix.DirId(Path.GetDirectoryName(a.Directory) ?? a.Directory))
@@ -480,11 +506,28 @@ public sealed partial class SubsonicServer
 
     /// <summary>
     /// Buscar, con la búsqueda que perdona de Echoplex. Sin texto (o «""») devuelve todo, por páginas: así sincronizan
-    /// la biblioteca entera algunas apps.
+    /// la biblioteca entera algunas apps. Se puntúa fuera del hilo de la interfaz; las respuestas se montan en él.
     /// </summary>
-    private void Search(SubsonicNode node, SubsonicIndex ix, HttpLite.Request req, bool id3)
+    private async Task<HttpLite.Response> SearchAsync(HttpLite.Request req, bool id3, string? format, string? callback)
     {
-        node.EmptyList("artist").EmptyList("album").EmptyList("song");
+        var ix = await _host.Ui.InvokeAsync(() => Index, DispatcherPriority.Background);
+        var (artists, albums, songs) = await Task.Run(() => Search(ix, req));
+        var root = await _host.Ui.InvokeAsync(() =>
+        {
+            var root = SubsonicWriter.Ok();
+            var node = root.Child(id3 ? "searchResult3" : "searchResult2").EmptyList("artist").EmptyList("album").EmptyList("song");
+            _albumGains.Clear();
+            foreach (var a in artists)
+                node.AddItem(id3 ? ArtistNode("artist", a) : new SubsonicNode("artist").Set("id", a.Id).Set("name", a.Name));
+            foreach (var a in albums) node.AddItem(id3 ? AlbumNode("album", a, ix) : AlbumAsDir(a, ix));
+            foreach (var s in songs) node.AddItem(SongNode("song", s, ix));
+            return root;
+        }, DispatcherPriority.Background);
+        return Reply(root, format, callback);
+    }
+
+    private static (List<SubsonicIndex.ArtistEntry>, List<AlbumInfo>, List<Song>) Search(SubsonicIndex ix, HttpLite.Request req)
+    {
         var text = (req["query"] ?? "").Trim().Trim('"').Trim();
         var albums = FilterFolder(ix, req).ToList();
         var albumSet = albums.ToHashSet();
@@ -493,17 +536,15 @@ public sealed partial class SubsonicServer
         var q = new SearchQuery(text);
         if (!q.IsEmpty)
         {
-            artists = artists.Select(a => (a, sc: q.Score((a.Name, 3)))).Where(x => x.sc > 0).OrderByDescending(x => x.sc).Select(x => x.a);
-            albums = albums.Select(a => (a, sc: q.Score((a.Name, 3), (a.Artist, 2)))).Where(x => x.sc > 0).OrderByDescending(x => x.sc).Select(x => x.a).ToList();
-            songs = songs.Select(s => (s, sc: q.Score((s.Title, 3), (s.Artist, 2), (s.Album, 1.5), (s.Genre, 1)))).Where(x => x.sc > 0)
-                .OrderByDescending(x => x.sc).Select(x => x.s);
+            artists = artists.Select(a => (a, sc: q.ScoreFolded((ix.Fold(a.Name), 3)))).Where(x => x.sc > 0).OrderByDescending(x => x.sc).Select(x => x.a);
+            albums = albums.Select(a => (a, sc: q.ScoreFolded((ix.Fold(a.Name), 3), (ix.Fold(a.Artist), 2)))).Where(x => x.sc > 0)
+                .OrderByDescending(x => x.sc).Select(x => x.a).ToList();
+            songs = songs.Select(s => (s, sc: q.ScoreFolded((ix.Fold(s.Title), 3), (ix.Fold(s.Artist), 2), (ix.Fold(s.Album), 1.5), (ix.Fold(s.Genre), 1))))
+                .Where(x => x.sc > 0).OrderByDescending(x => x.sc).Select(x => x.s);
         }
-        foreach (var a in artists.Skip(Int(req, "artistOffset", 0, int.MaxValue)).Take(Int(req, "artistCount", 20, 5000)))
-            node.AddItem(id3 ? ArtistNode("artist", a) : new SubsonicNode("artist").Set("id", a.Id).Set("name", a.Name));
-        foreach (var a in albums.Skip(Int(req, "albumOffset", 0, int.MaxValue)).Take(Int(req, "albumCount", 20, 5000)))
-            node.AddItem(id3 ? AlbumNode("album", a) : AlbumAsDir(a));
-        foreach (var s in songs.Skip(Int(req, "songOffset", 0, int.MaxValue)).Take(Int(req, "songCount", 20, 5000)))
-            node.AddItem(SongNode("song", s));
+        return (artists.Skip(Int(req, "artistOffset", 0, int.MaxValue)).Take(Int(req, "artistCount", 20, 5000)).ToList(),
+            albums.Skip(Int(req, "albumOffset", 0, int.MaxValue)).Take(Int(req, "albumCount", 20, 5000)).ToList(),
+            songs.Skip(Int(req, "songOffset", 0, int.MaxValue)).Take(Int(req, "songCount", 20, 5000)).ToList());
     }
 
     /// <summary>Las carpetas de primer nivel de cada carpeta de música, por letras (y las canciones sueltas de la raíz).</summary>
@@ -529,12 +570,28 @@ public sealed partial class SubsonicServer
         node.EmptyList("child");
         foreach (var sub in _host.Library.GetChildren(dir).OrderBy(d => Path.GetFileName(d), NaturalComparer.Instance))
         {
-            var first = _host.Library.SongsUnder(sub).FirstOrDefault();
+            var first = FirstSongUnder(sub);
             node.Item("child").Set("id", ix.DirId(sub)).Set("parent", ix.DirId(dir)).Set("isDir", true).Set("title", Path.GetFileName(sub))
                 .Set("artist", first?.Artist).Set("coverArt", ix.DirId(sub));
         }
         foreach (var s in SortSongs(_host.Library.SongsIn(dir))) node.AddItem(SongNode("child", s));
         return node;
+    }
+
+    // la primera de la carpeta en el orden de la biblioteca (SongsUnder(dir)[0]), sin recorrerla entera: la de la primera
+    // carpeta con canciones, en orden natural
+    private Song? FirstSongUnder(string dir)
+    {
+        string? best = null;
+        var pending = new Stack<string>();
+        pending.Push(dir);
+        while (pending.TryPop(out var d))
+        {
+            if (_host.Library.SongsIn(d).Count == 0)
+                foreach (var child in _host.Library.GetChildren(d)) pending.Push(child);
+            else if (best == null || NaturalComparer.Instance.Compare(d, best) < 0) best = d;
+        }
+        return best == null ? null : _host.Library.SongsIn(best)[0];
     }
 
     private static IEnumerable<Song> SortSongs(IEnumerable<Song> songs) => songs

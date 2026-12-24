@@ -79,6 +79,7 @@ public sealed partial class SubsonicServer : IDisposable
     {
         if (!_dirty) _dirtySince = DateTime.Now;
         _dirty = true;
+        _covers.Clear();
     }
 
     /// <summary>El índice al día (en el hilo de la interfaz). Mientras se leen etiquetas, como mucho uno cada 5 s.</summary>
@@ -128,6 +129,8 @@ public sealed partial class SubsonicServer : IDisposable
                 "getcoverart" => await CoverAsync(req),
                 "getlyrics" => await LyricsAsync(req, bySongId: false),
                 "getlyricsbysongid" => await LyricsAsync(req, bySongId: true),
+                "search3" => await SearchAsync(req, id3: true, format, callback),
+                "search2" => await SearchAsync(req, id3: false, format, callback),
                 _ => Reply(await _host.Ui.InvokeAsync(() => Api(method.ToLowerInvariant(), req), DispatcherPriority.Background), format, callback),
             };
         }
@@ -282,7 +285,7 @@ public sealed partial class SubsonicServer : IDisposable
             var image = await await _host.Ui.InvokeAsync(() => CoverImage(id, size > 0 ? size : 600), DispatcherPriority.Background);
             bytes = image == null ? Array.Empty<byte>() : await Task.Run(() => Jpeg(image));
             if (_covers.Count > 500) _covers.Clear();
-            _covers[key] = bytes;
+            if (bytes.Length > 0) _covers[key] = bytes; // los «no hay» no se guardan: puede aparecer
         }
         if (bytes.Length == 0)
         {

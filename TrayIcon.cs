@@ -118,7 +118,11 @@ internal sealed class TrayIcon : IDisposable
         }
         else if (msg == TaskbarCreated && TaskbarCreated != 0)
         {
-            IsShown = Add(); // el Explorador se reinició: hay que volver a poner el icono
+            // el Explorador se reinició: hay que volver a poner el icono. También llega con él puesto (cambio de DPI),
+            // y entonces NIM_ADD falla: se quita antes
+            var data = Data(0);
+            Shell_NotifyIcon(NIM_DELETE, ref data);
+            IsShown = Add();
         }
         return IntPtr.Zero;
     }

@@ -143,6 +143,8 @@ public static partial class OnlineLibrary
     // carátulas y letras ya bajadas en esta sesión (se piden a varios tamaños): solo en memoria
     private static readonly Dictionary<string, byte[]> Small = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Queue<string> SmallOrder = new();
+    private const long MaxSmallBytes = 48 * 1024 * 1024; // las carátulas originales pueden pesar varios MB
+    private static long _smallBytes;
 
     /// <summary>Un archivo pequeño entero (carátula, letra), descargado a memoria.</summary>
     public static byte[]? ReadAllBytes(string path)
@@ -156,8 +158,13 @@ public static partial class OnlineLibrary
             var bytes = RemoteFile.Client.GetByteArrayAsync(e.Url, timeout.Token).GetAwaiter().GetResult();
             lock (Small)
             {
-                if (Small.TryAdd(e.Url, bytes)) SmallOrder.Enqueue(e.Url);
-                while (SmallOrder.Count > 120) Small.Remove(SmallOrder.Dequeue());
+                if (Small.TryAdd(e.Url, bytes))
+                {
+                    SmallOrder.Enqueue(e.Url);
+                    _smallBytes += bytes.Length;
+                }
+                while (SmallOrder.Count > 120 || _smallBytes > MaxSmallBytes)
+                    if (Small.Remove(SmallOrder.Dequeue(), out var old)) _smallBytes -= old.Length;
             }
             return bytes;
         }

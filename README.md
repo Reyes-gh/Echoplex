@@ -65,6 +65,26 @@ Las instalaciones existentes (desde la 1.0.1) la encontrarán la próxima vez qu
 
 ## Versiones
 
+### 2.0.4
+- **Mucho más fluido, con el mismo aspecto**:
+  - **Buscar**: los resultados salen en la mitad de tiempo y escribir ya no se atasca, tampoco con bibliotecas de miles de canciones.
+  - **Filtrar y ordenar** listas grandes sin parones, y **bajar por ellas** mucho más suave.
+  - Los mosaicos de portadas y el fondo difuminado se preparan sin parar la ventana.
+  - Arranca antes, sobre todo con carpetas en línea: ya no pregunta al disco por cada canción, y va compilado a código nativo de 64 bits.
+  - En la bandeja o minimizado ocupa bastante menos memoria: a los pocos segundos suelta las portadas que no se ven y devuelve a Windows lo que le sobra, sin cortar la música.
+- **Tus datos, a salvo**: si los ajustes o las playlists se estropean (un apagón) o los tiene cogidos otro programa, Echoplex usa la última copia buena en vez de empezar de cero y guardar encima.
+- **Lo que cambia en tus carpetas se nota al momento**: etiquetas editadas con otro programa y portadas nuevas, cambiadas o quitadas. La página abierta se pone al día sin perder el filtro ni el orden, y al volver atrás también.
+- **Playlists inteligentes**: las de una carpeta desconectada ya no se llenan con toda la biblioteca, y las de orden al azar con límite no se barajan cada vez que se miran.
+- **Móvil**: editar una playlist desde el móvil ya no quita canciones que no están disponibles en ese momento, y las carátulas nuevas llegan sin reiniciar.
+- **Letras**: los `.lrc` en UTF-16 o ANSI se leen bien, y uno vacío ya no tapa la letra de dentro de la canción.
+- **Last.fm**: cuando limita las peticiones, las escuchas se guardan para después en vez de perderse.
+- El icono de la bandeja vuelve siempre tras reiniciarse el Explorador, y poner o quitar el paquete *fuera de casa* no congela la ventana.
+- **Reproducción más firme**:
+  - Con mala conexión, cambiar de canción, saltar o cerrar ya no espera a la red, y una conexión que se queda muerta se reabre sola.
+  - Los archivos 5.1 y de otros formatos con más de dos canales suenan también en el modo normal.
+  - Al pasar de una canción a otra, cada una lleva su volumen igualado, sin picos en el fundido.
+  - Pulsar reproducir varias veces, pausar mientras carga o saltar antes de que suene hacen siempre lo que toca.
+
 ### 2.0.3
 - **Neoplex** (apagado de serie): en *Ajustes → Apariencia*, entre *Temas de Echoplex* y *Más temas*, un interruptor que le da otra cara a Echoplex. Se aplica al momento, sin reiniciar, y en *Opciones de Neoplex* cada parte se quita o se pone por separado:
   - **Menú de la izquierda más grande**: iconos y texto de un 100 a un 150 % (120 % de serie).

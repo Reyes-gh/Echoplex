@@ -181,7 +181,7 @@ public sealed partial class MainViewModel
         adding.Status = $"{Songs(found)} encontradas · añadiéndolas a la biblioteca…";
         var source = new OnlineSource { Id = Guid.NewGuid().ToString("N")[..12], Name = name, Url = url };
         OnlineLibrary.Add(source);
-        OnlineLibrary.SetIndex(source, index);
+        await Task.Run(() => OnlineLibrary.SetIndex(source, index));
         SaveOnlineSources();
         await ApplyMusicRootsAsync(Library.Roots.Append(OnlineLibrary.RootPath(source)).ToList());
         OnlineFolders.Remove(adding);
@@ -229,7 +229,7 @@ public sealed partial class MainViewModel
                     }
                     var index = await Task.Run(() => OnlineLibrary.ListAsync(source.Url, (found, folder) => _ui.BeginInvoke(() =>
                         SetOnlineStatus(id, $"Comprobando si hay cambios… {found:N0} canciones", busy: true))));
-                    changed |= OnlineLibrary.SetIndex(source, index);
+                    changed |= await Task.Run(() => OnlineLibrary.SetIndex(source, index));
                     SetOnlineStatus(id, null);
                 }
                 catch (Exception ex)

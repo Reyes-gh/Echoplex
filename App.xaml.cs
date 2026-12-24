@@ -65,7 +65,8 @@ public partial class App : Application
             ex.Handled = true;
         };
         base.OnStartup(e);
-        UpdateService.CleanupOldFiles(); // restos de la actualización anterior
+        Vinyl.Prepare();
+        Task.Run(() => UpdateService.CleanupOldFiles()); // restos de la actualización anterior
         new MainWindow().Show();
         ListenForRequests();
     }

@@ -2,6 +2,8 @@
 # La carpeta lleva Echoplex.exe con sus dependencias al lado (sin empaquetar en un único archivo):
 #   Echoplex.exe, Echoplex.dll, CommunityToolkit.Mvvm.dll, NAudio.*.dll, TagLibSharp.dll, *.deps.json, *.runtimeconfig.json
 # Las DLL de terceros van recortadas con ILLink a lo que usa Echoplex (trim.xml: lo que hay que conservar).
+# Echoplex.dll va ya compilada a código nativo de 64 bits (ReadyToRun): arranca antes y nada se compila al usarlo por
+# primera vez. Las recortadas no, porque ILLink deja solo el código intermedio.
 #
 #   .\publish.ps1                          -> ligera: usa el .NET 8 Desktop Runtime instalado en el sistema
 #   .\publish.ps1 -Portable                -> autocontenida: funciona en cualquier PC sin instalar .NET (mucho más grande)
@@ -39,6 +41,7 @@ $common = @(
     '-p:PublishSingleFile=false',
     '-p:DebugType=none', '-p:DebugSymbols=false',
     '-p:GenerateDocumentationFile=false',
+    '-p:PublishReadyToRun=true',
     "-p:Version=$Version",
     '-o', $out
 )

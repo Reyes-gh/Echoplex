@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using Echoplex.Models;
 
@@ -22,9 +23,12 @@ public static partial class LyricsService
             {
                 // carpeta en línea: su .lrc (si lo hay en la carpeta) o la letra de sus etiquetas, leídos de la nube
                 if (OnlineLibrary.LrcFor(song.Path) is { } remoteLrc && OnlineLibrary.ReadAllBytes(remoteLrc) is { } bytes)
-                    return Parse(System.Text.Encoding.UTF8.GetString(bytes));
+                {
+                    // un .lrc vacío no tapa la letra incrustada
+                    if (Parse(Decode(bytes)) is { Count: > 0 } remote) return remote;
+                }
             }
-            else if (FindLrc(song.Path) is { } lrc) return Parse(File.ReadAllText(lrc));
+            else if (FindLrc(song.Path) is { } lrc && Parse(Decode(File.ReadAllBytes(lrc))) is { Count: > 0 } local) return local;
             if (!song.IsCloud)
             {
                 using var f = MetadataReader.Open(song.Path);
@@ -37,6 +41,22 @@ public static partial class LyricsService
             // sin letra
         }
         return null;
+    }
+
+    // con BOM, el que diga (UTF-8 o UTF-16); sin él, UTF-8 si es válido y si no ANSI (Latin1)
+    private static string Decode(byte[] b)
+    {
+        if (b is [0xEF, 0xBB, 0xBF, ..]) return Encoding.UTF8.GetString(b, 3, b.Length - 3);
+        if (b is [0xFF, 0xFE, ..]) return Encoding.Unicode.GetString(b, 2, b.Length - 2);
+        if (b is [0xFE, 0xFF, ..]) return Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2);
+        try
+        {
+            return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(b);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Encoding.Latin1.GetString(b);
+        }
     }
 
     private static string? FindLrc(string audioPath)

@@ -28,13 +28,17 @@ public static class MetadataReader
                && v is > 0 and < 1000 ? (uint)Math.Round(v) : 0;
     }
 
-    public static CachedMeta Read(string path)
+    /// <summary>
+    /// Las etiquetas de un archivo, o null si ahora no se pudo leer (sin red, bloqueado por otro programa, el disco
+    /// desconectado): eso no se apunta, se vuelve a intentar. Un archivo dañado sí se apunta, vacío.
+    /// </summary>
+    public static CachedMeta? Read(string path)
     {
         try
         {
             using var f = Open(path);
             var t = f.Tag;
-            return new CachedMeta
+            var meta = new CachedMeta
             {
                 T = t.Title,
                 A = t.FirstPerformer ?? t.FirstAlbumArtist,
@@ -52,11 +56,18 @@ public static class MetadataReader
                 Bpm = ReadBpm(f),
                 V = CachedMeta.Current,
             };
+            meta.Unreadable = meta.IsEmpty;
+            return meta;
+        }
+        catch (Exception ex) when (ex is IOException and not EndOfStreamException or UnauthorizedAccessException or OperationCanceledException
+            or TimeoutException or System.Net.Http.HttpRequestException)
+        {
+            return null;
         }
         catch
         {
             // ilegible: se apunta igual (con la versión actual) para no volver a intentarlo en cada arranque
-            return new CachedMeta { V = CachedMeta.Current };
+            return new CachedMeta { V = CachedMeta.Current, Unreadable = true };
         }
     }
 
@@ -161,16 +172,17 @@ public sealed class MetadataWorker
     {
         Task.Run(() =>
         {
+            // si no se pudo leer, lo que ya se sabía de ella se queda
             var meta = MetadataReader.Read(s.Path);
             bool cloud;
             if (OnlineLibrary.IsOnline(s.Path)) cloud = false;
             else try { cloud = LibraryService.IsCloudOnly(File.GetAttributes(s.Path)); } catch { cloud = s.IsCloud; }
-            _cache.Put(s, meta);
+            if (meta != null) _cache.Put(s, meta);
             _ui.BeginInvoke(() =>
             {
                 var keep = s.Duration;
-                LibraryService.ApplyMeta(s, meta);
-                if (meta.Ms <= 0) s.Duration = keep;
+                if (meta != null) LibraryService.ApplyMeta(s, meta);
+                if (meta is not { Ms: > 0 }) s.Duration = keep;
                 s.IsCloud = cloud;
                 done?.Invoke();
                 ScheduleNotify();
@@ -208,7 +220,12 @@ public sealed class MetadataWorker
             }
 
             song.MetadataLoaded = true;
-            var meta = MetadataReader.Read(song.Path);
+            if (MetadataReader.Read(song.Path) is not { } meta)
+            {
+                song.MetadataLoaded = false;
+                Retry(song);
+                continue;
+            }
             _cache.Put(song, meta);
             var s = song;
             _ui.BeginInvoke(DispatcherPriority.Background, () =>
@@ -217,6 +234,27 @@ public sealed class MetadataWorker
                 ScheduleNotify();
             });
         }
+    }
+
+    private readonly Dictionary<string, int> _retries = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// No se pudo leer (p. ej. el programa que la edita aún la tiene cogida): otra vez en 15 s, y como mucho tres. Después, al
+    /// abrir su página, al reescanear o en el próximo arranque.
+    /// </summary>
+    private void Retry(Song song)
+    {
+        lock (_lock)
+        {
+            int times = _retries.GetValueOrDefault(song.Path);
+            if (times >= 3) return;
+            _retries[song.Path] = times + 1;
+        }
+        Task.Delay(TimeSpan.FromSeconds(15)).ContinueWith(_ =>
+        {
+            lock (_lock) _priority.Enqueue(song);
+            _signal.Release();
+        }, TaskScheduler.Default);
     }
 
     private void ScheduleNotify()

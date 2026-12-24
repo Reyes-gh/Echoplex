@@ -177,18 +177,27 @@ public static class SettingsStore
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Echoplex");
 
     private static string FilePath => Path.Combine(DataDirectory, "settings.json");
+    private static string BackupPath => FilePath + ".bak";
+    private static bool _locked;
+    /// <summary>No se pudieron leer porque otro programa los tenía cogidos: esta vez van los de fábrica, y no se guardan.</summary>
+    public static bool Unreadable => _locked;
 
     public static AppSettings Load()
     {
-        AppSettings s;
-        try
+        var result = JsonStore.Read<AppSettings>(FilePath, out var loaded);
+        if (result == JsonStore.Result.Ok)
         {
-            s = File.Exists(FilePath) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings() : new AppSettings();
+            // los de la última vez que se leyeron bien, por si el archivo se estropea
+            try { File.Copy(FilePath, BackupPath, overwrite: true); } catch { /* sin copia */ }
         }
-        catch
+        else if (result == JsonStore.Result.Damaged)
         {
-            s = new AppSettings(); // ajustes corruptos: valores por defecto
+            JsonStore.SetAside(FilePath);
+            JsonStore.Read(BackupPath, out loaded);
         }
+        // no se ha podido ni leer: se usan los de fábrica, pero sin guardarlos encima de los del usuario
+        _locked = result == JsonStore.Result.Locked;
+        AppSettings s = loaded ?? new AppSettings();
 
         s.MusicRoots ??= new List<string>();
         if (!string.IsNullOrWhiteSpace(s.MusicRoot) && s.MusicRoots.Count == 0) s.MusicRoots.Add(s.MusicRoot);
@@ -210,6 +219,7 @@ public static class SettingsStore
 
     public static void Save(AppSettings settings)
     {
+        if (_locked) return;
         try
         {
             Directory.CreateDirectory(DataDirectory);

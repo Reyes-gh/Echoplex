@@ -55,6 +55,25 @@ public sealed class Vinyl : Viewbox
     private bool _spinning;
     private int _generation;
 
+    /// <summary>
+    /// Va dibujando las sombras y el reflejo en otro hilo, al arrancar: Inicio enseña el vinilo nada más abrirse, y pintarlos
+    /// entonces paraba la ventana.
+    /// </summary>
+    public static void Prepare() => Services.RenderThread.Run(() =>
+    {
+        Shared(DiscShadow);
+        Shared(SleeveShadow);
+        return Shared(Sheen);
+    });
+
+    private static readonly object SharedLock = new();
+
+    /// <summary>Una de las imágenes iguales para todos; si aún se está dibujando, la espera.</summary>
+    private static BitmapSource Shared(Func<BitmapSource> image)
+    {
+        lock (SharedLock) return image();
+    }
+
     public Vinyl()
     {
         Stretch = Stretch.Uniform;
@@ -65,18 +84,18 @@ public sealed class Vinyl : Viewbox
         var disc = new Canvas { Width = 2 * R, Height = 2 * R, RenderTransform = _slide };
         Canvas.SetLeft(disc, Left + S - R);
         Canvas.SetTop(disc, Top + S / 2 - R);
-        var discShadow = new Image { Source = DiscShadow(), Width = 2 * R + 24, Height = 2 * R + 24 };
+        var discShadow = new Image { Source = Shared(DiscShadow), Width = 2 * R + 24, Height = 2 * R + 24 };
         Canvas.SetLeft(discShadow, -12 + 2);
         Canvas.SetTop(discShadow, -12 + 5);
         disc.Children.Add(discShadow);
         _disc.RenderTransform = _spin;
         RenderOptions.SetBitmapScalingMode(_disc, BitmapScalingMode.HighQuality);
         disc.Children.Add(_disc);
-        disc.Children.Add(new Image { Source = Sheen(), Width = 2 * R, Height = 2 * R });
+        disc.Children.Add(new Image { Source = Shared(Sheen), Width = 2 * R, Height = 2 * R });
         stage.Children.Add(disc);
 
         // la sombra de la funda: cae en la mesa y en el disco, junto al borde por donde sale
-        var sleeveShadow = new Image { Source = SleeveShadow(), Width = S + 2 * ShadowPad, Height = S + 2 * ShadowPad };
+        var sleeveShadow = new Image { Source = Shared(SleeveShadow), Width = S + 2 * ShadowPad, Height = S + 2 * ShadowPad };
         Canvas.SetLeft(sleeveShadow, Left - ShadowPad + 3);
         Canvas.SetTop(sleeveShadow, Top - ShadowPad + 5);
         stage.Children.Add(sleeveShadow);

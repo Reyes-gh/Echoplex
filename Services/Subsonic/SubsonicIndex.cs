@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Echoplex.Models;
@@ -29,6 +30,10 @@ public sealed class SubsonicIndex
     private readonly Dictionary<string, ArtistEntry> _artistById = new();
     private readonly Dictionary<string, ArtistEntry> _artistByName = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _dirById = new();
+    // textos ya plegados para buscar (SearchQuery.Fold), por el original: un título que cambie se pliega de nuevo
+    private readonly ConcurrentDictionary<string, string> _folded = new(StringComparer.Ordinal);
+
+    public string Fold(string text) => _folded.GetOrAdd(text, SearchQuery.Fold);
 
     public SubsonicIndex(LibraryService library)
     {

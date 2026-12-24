@@ -13,7 +13,9 @@
     <ApplicationIcon>Assets\echoplex.ico</ApplicationIcon>
     <Product>Echoplex</Product>
     <Description>Reproductor de música local para Windows</Description>
-    <Version>2.0.3</Version>
+    <Version>2.0.4</Version>
+    <!-- sin medir cada método mientras se usa para afinarlo después: esa medición frenaba la primera vez que se hace cada cosa -->
+    <TieredPGO>false</TieredPGO>
     <!-- la app de Android vive en android/: no es parte de este proyecto -->
     <DefaultItemExcludes>$(DefaultItemExcludes);android/**;tailscale/**</DefaultItemExcludes>
     <!-- las dependencias no traen traducciones que usemos: nada de carpetas de idiomas en la release -->
@@ -27,6 +29,11 @@
     <PackageReference Include="QRCoder" Version="1.6.0" />
     <!-- ILLink para publish.ps1, que recorta las librerías de terceros: solo se descarga, no forma parte del programa -->
     <PackageDownload Include="Microsoft.NET.ILLink.Tasks" Version="[8.0.19]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- publish.ps1 compila Echoplex.dll a código nativo; estas pasan después por ILLink, que lo quitaría -->
+    <PublishReadyToRunExclude Include="CommunityToolkit.Mvvm.dll;NAudio.Core.dll;NAudio.Wasapi.dll;TagLibSharp.dll" />
   </ItemGroup>
 
   <ItemGroup>

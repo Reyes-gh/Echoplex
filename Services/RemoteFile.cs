@@ -23,12 +23,21 @@ public sealed class RemoteFile : IDisposable
     // petición; así solo se sigue la redirección una vez)
     private string _fetchUrl;
     private readonly int _block;
+    public int BlockSize => _block;
     private readonly bool _playback;
     private readonly Dictionary<long, byte[]> _blocks = new();
     // trozos sueltos que se están pidiendo ahora (quien los necesite espera a esa petición en vez de repetirla)
     private readonly Dictionary<long, Task> _inflight = new();
     private readonly object _lock = new();
     private readonly CancellationTokenSource _cts = new();
+    private int _readers; // flujos abiertos sobre este archivo (la que suena, la preparada, el móvil)
+
+    // Límites para no quedarse esperando a una conexión muerta: lo que puede tardar en llegar algo (cada lectura, no el
+    // archivo entero), en responder a una petición y en total mientras la canción suena
+    private static readonly TimeSpan IdleLimit = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan StreamAnswerLimit = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan AnswerLimit = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(45);
 
     // la descarga continua: desde qué trozo empezó, cuál es el siguiente que traerá y cómo pararla
     private CancellationTokenSource? _stream;
@@ -53,6 +62,11 @@ public sealed class RemoteFile : IDisposable
     public long Length { get; }
     /// <summary>Nombre para el registro (el del archivo en la carpeta en línea).</summary>
     public string Name { get; private set; } = "";
+    /// <summary>¿Lo está leyendo alguien? (entonces no se cierra para dejar sitio a otros)</summary>
+    public bool InUse => Volatile.Read(ref _readers) > 0;
+
+    internal void AddReader() => Interlocked.Increment(ref _readers);
+    internal void RemoveReader() => Interlocked.Decrement(ref _readers);
 
     private static HttpClient CreateClient()
     {
@@ -88,11 +102,19 @@ public sealed class RemoteFile : IDisposable
         int first = blockSize * Math.Max(1, initialBlocks);
         var req = new HttpRequestMessage(HttpMethod.Get, url);
         req.Headers.Range = stream ? new RangeHeaderValue(0, null) : new RangeHeaderValue(0, first - 1);
-        var resp = Send(req, ct);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(AnswerLimit);
+        HttpResponseMessage? resp = null;
         try
         {
-            var body = resp.Content.ReadAsStream(ct);
-            var start = ReadAll(body, first);
+            var opened = resp = Send(req, limit.Token);
+            Stream body;
+            byte[] start;
+            using (limit.Token.Register(() => Cut(opened)))
+            {
+                body = resp.Content.ReadAsStream(limit.Token);
+                start = ReadAll(body, first, limit);
+            }
             long length;
             if (resp.StatusCode == HttpStatusCode.PartialContent && resp.Content.Headers.ContentRange?.Length is { } total) length = total;
             else if (resp.Content.Headers.ContentLength is { } len && resp.StatusCode == HttpStatusCode.OK) length = len;
@@ -109,10 +131,20 @@ public sealed class RemoteFile : IDisposable
             }
             return file;
         }
+        catch (Exception ex) when (limit.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new IOException("la carpeta en línea no responde", ex);
+        }
         finally
         {
             resp?.Dispose();
         }
+    }
+
+    /// <summary>Corta la conexión de una respuesta a medio leer (quien la esté leyendo recibe un error).</summary>
+    private static void Cut(HttpResponseMessage resp)
+    {
+        try { resp.Dispose(); } catch { }
     }
 
     private static HttpResponseMessage Send(HttpRequestMessage req, CancellationToken ct)
@@ -136,16 +168,19 @@ public sealed class RemoteFile : IDisposable
         }
     }
 
-    private static byte[] ReadAll(Stream s, int max)
+    /// <param name="idle">Se cancela si pasa <see cref="IdleLimit"/> sin llegar nada (lo que tarde en total da igual).</param>
+    private static byte[] ReadAll(Stream s, int max, CancellationTokenSource idle)
     {
         var buf = new byte[max];
         int got = 0;
         while (got < max)
         {
+            idle.CancelAfter(IdleLimit);
             int n = s.Read(buf, got, max - got);
             if (n <= 0) break;
             got += n;
         }
+        idle.CancelAfter(Timeout.InfiniteTimeSpan);
         if (got < max) Array.Resize(ref buf, got);
         return buf;
     }
@@ -195,6 +230,7 @@ public sealed class RemoteFile : IDisposable
     public void EnsureStreamFrom(long index)
     {
         long from;
+        CancellationTokenSource cts;
         lock (_lock)
         {
             if (_stream is { IsCancellationRequested: false } && index >= _streamStart && index <= _streamNext + 16) return; // ya viene
@@ -202,11 +238,10 @@ public sealed class RemoteFile : IDisposable
             while (from < BlockCount && _blocks.ContainsKey(from)) from++;
             if (from >= BlockCount) return; // ya está todo
             _stream?.Cancel();
-            _stream = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+            _stream = cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
             _streamStart = from;
             _streamNext = from;
         }
-        var cts = _stream!;
         long position = from * _block;
         Task.Run(() =>
         {
@@ -215,10 +250,15 @@ public sealed class RemoteFile : IDisposable
             {
                 var req = new HttpRequestMessage(HttpMethod.Get, _fetchUrl);
                 req.Headers.Range = new RangeHeaderValue(position, null);
-                var resp = Send(req, cts.Token);
+                using var answer = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+                answer.CancelAfter(StreamAnswerLimit);
+                var resp = Send(req, answer.Token);
+                answer.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (resp.StatusCode != HttpStatusCode.PartialContent)
                 {
                     // sin trozos: viene entero desde el principio
+                    lock (_lock)
+                        if (_stream == cts) _streamStart = _streamNext = 0;
                     RunStream(resp, resp.Content.ReadAsStream(cts.Token), 0, cts, clock);
                     return;
                 }
@@ -228,7 +268,11 @@ public sealed class RemoteFile : IDisposable
             catch (Exception ex)
             {
                 if (!cts.IsCancellationRequested) _fetchUrl = _url; // la dirección final pudo caducar: se vuelve a la original
-                lock (_lock) Monitor.PulseAll(_lock);
+                lock (_lock)
+                {
+                    if (_stream == cts) _stream = null; // quien espera un trozo ve que ya no viene y lo pide
+                    Monitor.PulseAll(_lock);
+                }
                 if (!cts.IsCancellationRequested) Trace?.Invoke($"{Name}: no se pudo seguir bajando ({ex.Message})");
             }
         });
@@ -239,7 +283,9 @@ public sealed class RemoteFile : IDisposable
         long startedAt = position;
         using (resp)
         using (body)
-        using (cts.Token.Register(() => { try { resp.Dispose(); } catch { } })) // parar = cortar la conexión
+        using (cts.Token.Register(() => Cut(resp))) // parar = cortar la conexión
+        using (var idle = new CancellationTokenSource())
+        using (idle.Token.Register(() => Cut(resp))) // conexión muerta sin avisar: se corta y se abre otra
         {
             try
             {
@@ -258,7 +304,7 @@ public sealed class RemoteFile : IDisposable
                     }
                     if (cts.IsCancellationRequested) break;
                     int want = (int)Math.Min(_block - position % _block, Length - position);
-                    var chunk = ReadAll(body, want);
+                    var chunk = ReadAll(body, want, idle);
                     if (chunk.Length == 0) break;
                     Store(position, chunk);
                     position += chunk.Length;
@@ -308,7 +354,8 @@ public sealed class RemoteFile : IDisposable
     // ======================================================================
 
     /// <summary>Lee de cualquier posición: espera a la descarga continua o, si no viene por ahí, pide el trozo.</summary>
-    public int ReadAt(long position, byte[] buffer, int offset, int count)
+    /// <param name="ct">Deja de esperar a la red (lo ya bajado se devuelve igual).</param>
+    public int ReadAt(long position, byte[] buffer, int offset, int count, CancellationToken ct = default)
     {
         if (position >= Length || count <= 0) return 0;
         count = (int)Math.Min(count, Length - position);
@@ -317,7 +364,7 @@ public sealed class RemoteFile : IDisposable
         {
             long pos = position + done;
             long index = pos / _block;
-            var block = WaitFor(index);
+            var block = WaitFor(index, ct);
             int inBlock = (int)(pos - index * _block);
             int n = Math.Min(count - done, block.Length - inBlock);
             if (n <= 0) break;
@@ -327,32 +374,41 @@ public sealed class RemoteFile : IDisposable
         return done;
     }
 
-    private byte[] WaitFor(long index)
+    private byte[] WaitFor(long index, CancellationToken ct)
     {
         lock (_lock)
             if (_blocks.TryGetValue(index, out var ready)) return ready;
 
+        using var wake = ct.Register(() => { lock (_lock) Monitor.PulseAll(_lock); });
         // para reproducir: lo trae la descarga continua (se empieza o se mueve aquí si hace falta); el final del archivo,
         // que a veces se mira para las etiquetas, se pide suelto para no mover la descarga
-        bool tail = index >= BlockCount - TailBlocks;
-        if (_playback && !tail)
+        if (!_playback || index >= BlockCount - TailBlocks) return FetchBlock(index, _playback ? "final del archivo" : "lectura", ct);
+
+        lock (_lock)
         {
-            lock (_lock)
+            if (index > _maxRead)
             {
-                if (index > _maxRead)
-                {
-                    _maxRead = index; // la ventana avanza con la lectura
-                    Monitor.PulseAll(_lock);
-                }
+                _maxRead = index; // la ventana avanza con la lectura
+                Monitor.PulseAll(_lock);
             }
+        }
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
             EnsureStreamFrom(index);
-            var waited = System.Diagnostics.Stopwatch.StartNew();
             lock (_lock)
             {
-                while (!_blocks.ContainsKey(index))
+                while (!_blocks.ContainsKey(index) && _stream != null)
                 {
                     _cts.Token.ThrowIfCancellationRequested();
-                    if (_stream == null || waited.Elapsed > TimeSpan.FromSeconds(45)) break; // la descarga se cortó
+                    ct.ThrowIfCancellationRequested();
+                    if (waited.Elapsed > Patience)
+                    {
+                        // sigue abierta pero no trae el trozo: fuera (la próxima lectura abre otra)
+                        _stream.Cancel();
+                        _stream = null;
+                        break;
+                    }
                     Monitor.Wait(_lock, 250);
                 }
                 if (_blocks.TryGetValue(index, out var arrived))
@@ -361,12 +417,29 @@ public sealed class RemoteFile : IDisposable
                     return arrived;
                 }
             }
+            // la descarga se cortó: se pide el trozo suelto y, si tampoco (un corte de la red), se insiste un rato
+            try
+            {
+                return FetchBlock(index, "lectura", ct);
+            }
+            catch (IOException ex) when (waited.Elapsed < Patience && !Refused(ex) && !ct.IsCancellationRequested && !_cts.IsCancellationRequested)
+            {
+                ct.WaitHandle.WaitOne(1000);
+            }
         }
-        Fetch(index, ahead: 4, why: tail ? "final del archivo" : "lectura");
+    }
+
+    private byte[] FetchBlock(long index, string why, CancellationToken ct)
+    {
+        Fetch(index, ahead: 4, why, ct);
         lock (_lock)
             if (_blocks.TryGetValue(index, out var fetched)) return fetched;
         throw new IOException("no se pudo leer el archivo de la carpeta en línea");
     }
+
+    /// <summary>¿El servidor contestó que no (ya no está, sin permiso…)? Insistir no sirve.</summary>
+    private static bool Refused(IOException ex) =>
+        ex.InnerException is HttpRequestException { StatusCode: { } code } && (int)code is >= 400 and < 500 and not (408 or 429);
 
     /// <summary>
     /// Lee de lo que ya se ha bajado para reproducir, sin mover la descarga de la que suena (para analizarla según llega):
@@ -467,14 +540,15 @@ public sealed class RemoteFile : IDisposable
                     var started = System.Diagnostics.Stopwatch.StartNew();
                     using var req = new HttpRequestMessage(HttpMethod.Get, _fetchUrl);
                     req.Headers.Range = new RangeHeaderValue(from, to);
-                    using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                    ct.ThrowIfCancellationRequested();
+                    using var cancel = new CancellationTokenSource(AnswerLimit);
                     using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token, _cts.Token, ct);
                     using var resp = Http.Send(req, HttpCompletionOption.ResponseHeadersRead, linked.Token);
-                    using var cut = ct.Register(() => { try { resp.Dispose(); } catch { } }); // también a media lectura
+                    using var cut = linked.Token.Register(() => Cut(resp)); // también a media lectura
                     resp.EnsureSuccessStatusCode();
                     using var body = resp.Content.ReadAsStream(linked.Token);
                     bool partial = resp.StatusCode == HttpStatusCode.PartialContent;
-                    var data = ReadAll(body, partial ? (int)(to - from + 1) : (int)Math.Min(Length, int.MaxValue));
+                    var data = ReadAll(body, partial ? (int)(to - from + 1) : (int)Math.Min(Length, int.MaxValue), cancel);
                     ct.ThrowIfCancellationRequested();
                     Store(partial ? from : 0, data); // sin trozos: viene entero
                     Trace?.Invoke($"{Name}: {why} {from}-{to} ({(to - from + 1) / 1024} KB) en {started.ElapsedMilliseconds} ms");
@@ -484,7 +558,7 @@ public sealed class RemoteFile : IDisposable
                 {
                     error = ex;
                     _fetchUrl = _url; // la dirección final pudo caducar: se vuelve a la original
-                    Thread.Sleep(400 * (attempt + 1));
+                    ct.WaitHandle.WaitOne(400 * (attempt + 1));
                 }
             }
             if (error != null) throw new IOException("se cortó la conexión con la carpeta en línea", error);
@@ -539,8 +613,35 @@ public sealed class RemoteStream : Stream
 {
     private readonly RemoteFile _file;
     private long _position;
+    private readonly CancellationTokenSource _closed = new();
+    private CancellationTokenSource? _reading; // la lectura en curso
+    private volatile bool _broken;
+    private int _disposed;
 
-    public RemoteStream(RemoteFile file) => _file = file;
+    public RemoteStream(RemoteFile file)
+    {
+        _file = file;
+        file.AddReader();
+    }
+
+    /// <summary>¿Falló o se cortó alguna lectura? El decodificador que lo lee ya no es de fiar: hay que abrir otro.</summary>
+    public bool Broken => _broken;
+
+    /// <summary>Si hay una lectura esperando a la red, la corta (las siguientes funcionan). Desde cualquier hilo.</summary>
+    public void Interrupt()
+    {
+        try { Volatile.Read(ref _reading)?.Cancel(); }
+        catch (ObjectDisposedException) { /* acaba de terminar */ }
+    }
+
+    /// <summary>Se va a cerrar: ni la lectura en curso ni las siguientes esperan ya a la red. Desde cualquier hilo.</summary>
+    public void Cancel() => _closed.Cancel();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && Interlocked.Exchange(ref _disposed, 1) == 0) _file.RemoveReader();
+        base.Dispose(disposing);
+    }
 
     public override bool CanRead => true;
     public override bool CanSeek => true;
@@ -555,9 +656,25 @@ public sealed class RemoteStream : Stream
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-        int n = _file.ReadAt(_position, buffer, offset, count);
-        _position += n;
-        return n;
+        // tras un fallo, el decodificador de Windows vuelve a pedir lo mismo: que no espere otra vez entera
+        if (_broken) throw new IOException("la lectura se cortó");
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        Volatile.Write(ref _reading, reading);
+        try
+        {
+            int n = _file.ReadAt(_position, buffer, offset, count, reading.Token);
+            _position += n;
+            return n;
+        }
+        catch
+        {
+            _broken = true;
+            throw;
+        }
+        finally
+        {
+            Volatile.Write(ref _reading, null);
+        }
     }
 
     public override long Seek(long offset, SeekOrigin origin)
@@ -587,6 +704,26 @@ public sealed class DownloadedStream(RemoteFile file, CancellationToken ct) : St
 
     /// <summary>¿Se dejó de leer antes del final? (dejó de sonar o se canceló): lo leído no es la canción entera.</summary>
     public bool GaveUp { get; private set; }
+
+    /// <summary>
+    /// Espera aquí, en el hilo de quien analiza, a tener bajado lo próximo que va a leer el decodificador. Windows decodifica
+    /// todo con unos pocos hilos: si la espera fuera dentro de <see cref="Read"/>, podría parar también a la que suena.
+    /// </summary>
+    public void WaitAhead(long bytes)
+    {
+        var one = new byte[1];
+        long end = Math.Min(Length, _position + bytes);
+        try
+        {
+            for (long block = _position / file.BlockSize; block * file.BlockSize < end; block++)
+                file.ReadDownloaded(block * file.BlockSize, one, 0, 1, ct);
+        }
+        catch
+        {
+            GaveUp = true;
+            throw;
+        }
+    }
 
     public override bool CanRead => true;
     public override bool CanSeek => true;
@@ -681,11 +818,16 @@ public static class RemoteFiles
         lock (Lock)
         {
             Open.AddFirst(file);
-            while (Open.Count > Keep)
+            // sobran los que hace más que no se usan, nunca uno que se esté leyendo (la que suena, la preparada, el móvil)
+            for (var node = Open.Last; node != null && node != Open.First && Open.Count > Keep;)
             {
-                var old = Open.Last!.Value;
-                Open.RemoveLast();
-                old.Dispose();
+                var previous = node.Previous;
+                if (!node.Value.InUse)
+                {
+                    Open.Remove(node);
+                    node.Value.Dispose();
+                }
+                node = previous;
             }
         }
     }

@@ -163,6 +163,7 @@ public sealed class OnlineBpmService
     private static async Task<uint?> LookupAsync(string title, string artist, double? duration)
     {
         var wantTitle = Norm(Simplify(title));
+        if (wantTitle.Length == 0) return 0; // solo signos («???»): no hay con qué comparar y valdría cualquiera del artista
         var wantArtist = Norm(artist);
         using var search = await GetJsonAsync($"https://api.deezer.com/search?limit=15&q={Uri.EscapeDataString($"{artist} {Simplify(title)}")}");
         if (!search.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array) return 0;

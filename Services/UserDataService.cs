@@ -64,17 +64,38 @@ public sealed class UserDataService
 
     public void Load()
     {
+        var result = JsonStore.Read<UserData>(_file, out var loaded);
+        if (result == JsonStore.Result.Damaged)
+        {
+            // estropeado: se aparta y se vuelve a la copia diaria más reciente que se lea bien
+            JsonStore.SetAside(_file);
+            loaded = LatestBackup();
+        }
+        // no se ha podido ni leer: no se guarda nada encima de lo que hay
+        _locked = result == JsonStore.Result.Locked;
+        _data = loaded ?? new UserData();
+        _data.Stats = new Dictionary<string, PlayStat>(_data.Stats, StringComparer.OrdinalIgnoreCase);
+        _favorites = new HashSet<string>(_data.Favorites, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private bool _locked;
+    /// <summary>No se pudo leer porque otro programa lo tenía cogido: esta vez va vacío, y no se guarda.</summary>
+    public bool Unreadable => _locked;
+
+    private static string BackupFolder => Path.Combine(SettingsStore.DataDirectory, "backups");
+
+    private static UserData? LatestBackup()
+    {
         try
         {
-            if (File.Exists(_file))
-                _data = JsonSerializer.Deserialize<UserData>(File.ReadAllText(_file)) ?? new UserData();
+            foreach (var f in new DirectoryInfo(BackupFolder).GetFiles("userdata-*.json").OrderByDescending(f => f.Name))
+                if (JsonStore.Read<UserData>(f.FullName, out var data) == JsonStore.Result.Ok) return data;
         }
         catch
         {
-            _data = new UserData();
+            // sin copias
         }
-        _data.Stats = new Dictionary<string, PlayStat>(_data.Stats, StringComparer.OrdinalIgnoreCase);
-        _favorites = new HashSet<string>(_data.Favorites, StringComparer.OrdinalIgnoreCase);
+        return null;
     }
 
     /// <summary>Rellena la colección observable (debe llamarse desde el hilo de la interfaz).</summary>
@@ -95,19 +116,24 @@ public sealed class UserDataService
     /// </summary>
     public void SaveInBackground()
     {
-        var bytes = Snapshot(false);
-        if (bytes != null) Task.Run(() => Write(bytes));
+        var data = Snapshot(false);
+        if (data != null) Task.Run(() => Write(data));
     }
 
-    private byte[]? Snapshot(bool force)
+    /// <summary>Los datos en un momento dado, numerados: si dos guardados llegan cambiados de orden, el viejo no pisa al nuevo.</summary>
+    private sealed record Saved(int Number, byte[] Bytes);
+    private int _snapshots;
+    private int _written;
+
+    private Saved? Snapshot(bool force)
     {
-        if (!_dirty && !force) return null;
+        if (_locked || !_dirty && !force) return null;
         try
         {
             _data.Playlists = Playlists.Select(p => new PlaylistData { Id = p.Id, Name = p.Name, Songs = p.Songs, Created = p.Created, Smart = p.Smart }).ToList();
             var bytes = JsonSerializer.SerializeToUtf8Bytes(_data);
             _dirty = false;
-            return bytes;
+            return new Saved(++_snapshots, bytes);
         }
         catch
         {
@@ -131,18 +157,18 @@ public sealed class UserDataService
         }, DispatcherPriority.Normal);
     }
 
-    private void Write(byte[]? bytes)
+    private void Write(Saved? data)
     {
-        if (bytes == null) return;
+        if (data == null) return;
         lock (_writeLock) // de uno en uno: el de cierre espera al que esté en marcha
         {
+            if (data.Number < _written) return; // ya se guardó algo más nuevo
             try
             {
                 Directory.CreateDirectory(SettingsStore.DataDirectory);
                 BackupDaily();
-                var tmp = _file + ".tmp";
-                File.WriteAllBytes(tmp, bytes);
-                File.Move(tmp, _file, true);
+                JsonStore.WriteDurable(_file, data.Bytes);
+                _written = data.Number;
             }
             catch
             {
@@ -163,7 +189,7 @@ public sealed class UserDataService
         {
             if (File.Exists(_file))
             {
-                var dir = Path.Combine(SettingsStore.DataDirectory, "backups");
+                var dir = BackupFolder;
                 Directory.CreateDirectory(dir);
                 var target = Path.Combine(dir, $"userdata-{day}.json");
                 if (!File.Exists(target)) File.Copy(_file, target);
@@ -250,9 +276,10 @@ public sealed class UserDataService
     {
         if (p.IsSmart) return 0; // se rellena sola
         int added = 0;
+        var inside = new HashSet<string>(p.Songs, StringComparer.OrdinalIgnoreCase);
         foreach (var s in songs)
         {
-            if (p.Songs.Contains(s.Path, StringComparer.OrdinalIgnoreCase)) continue;
+            if (!inside.Add(s.Path)) continue;
             p.Songs.Add(s.Path);
             added++;
         }

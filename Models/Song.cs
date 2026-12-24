@@ -139,6 +139,7 @@ public sealed partial class Song : ObservableObject
     {
         if (UseFileName == value) return;
         UseFileName = value;
+        TagsChanged();
         OnPropertyChanged(nameof(Title));
     }
     [ObservableProperty] private string _album = "";
@@ -165,14 +166,56 @@ public sealed partial class Song : ObservableObject
 
     public string DurationText => Duration is { } d ? FormatTime(d) : "";
 
+    // ---------- lo que se guarda calculado a partir de las etiquetas ----------
+
+    private static int _tagVersion;
+
+    /// <summary>Sube cada vez que cambian las etiquetas (o el modo de título) de alguna canción: lo calculado con ellas ya no vale.</summary>
+    public static int TagVersion => Volatile.Read(ref _tagVersion);
+
+    public static void TagsChanged() => Interlocked.Increment(ref _tagVersion);
+
+    /// <summary>Sus textos preparados para buscar y filtrar, con las cadenas de las que salieron (si cambia alguna, se rehacen).</summary>
+    private sealed record PreparedText(string Title, string Artist, string Album, string Genre, string[] Folded, string[] Plain);
+    private PreparedText? _prepared;
+
+    private PreparedText Prepared()
+    {
+        string title = Title, artist = Artist, album = Album, genre = Genre;
+        if (_prepared is { } p && ReferenceEquals(p.Title, title) && ReferenceEquals(p.Artist, artist)
+            && ReferenceEquals(p.Album, album) && ReferenceEquals(p.Genre, genre)) return p;
+        return _prepared = new PreparedText(title, artist, album, genre,
+            new[]
+            {
+                Services.SearchQuery.Fold(title), Services.SearchQuery.Fold(artist), Services.SearchQuery.Fold(album),
+                Services.SearchQuery.Fold(genre), Services.SearchQuery.Fold(RelativePath),
+            },
+            new[] { Services.TextFilter.Plain(title), Services.TextFilter.Plain(artist), Services.TextFilter.Plain(album) });
+    }
+
+    /// <summary>Título, artista, álbum, género y ruta sin acentos ni signos (para la búsqueda).</summary>
+    public string[] SearchTexts => Prepared().Folded;
+
+    /// <summary>Título, artista y álbum en minúsculas y sin acentos (para el filtro de las páginas).</summary>
+    public string[] FilterTexts => Prepared().Plain;
+
     private static readonly string[] FeatSeparators = { " feat.", " feat ", " ft.", " ft ", " featuring ", " Feat.", " Ft.", " FEAT." };
     private static readonly char[] OpenBrackets = { '(', '[' };
-    private string? _primaryArtist;
-
-    partial void OnArtistChanged(string value) => _primaryArtist = null;
+    // con el artista del que salió, juntos: lo piden varios hilos, y uno con el artista de antes no puede dejar su resultado
+    private sealed record MainArtist(string Of, string Name);
+    private MainArtist? _primaryArtist;
 
     /// <summary>Artista principal, sin colaboraciones ("feat.", "ft."). Se calcula una vez por cada artista.</summary>
-    public string PrimaryArtist => _primaryArtist ??= ComputePrimaryArtist(Artist);
+    public string PrimaryArtist
+    {
+        get
+        {
+            var artist = Artist;
+            var known = _primaryArtist;
+            if (known == null || !ReferenceEquals(known.Of, artist)) _primaryArtist = known = new MainArtist(artist, ComputePrimaryArtist(artist));
+            return known.Name;
+        }
+    }
 
     private static string ComputePrimaryArtist(string a)
     {

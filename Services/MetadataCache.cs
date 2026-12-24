@@ -32,6 +32,12 @@ public sealed class CachedMeta
     /// </summary>
     public int V { get; set; }
     public const int Current = 3; // 3: con el BPM
+    /// <summary>El archivo está dañado o no es de un formato conocido: está vacía a propósito y no hay que volver a leerlo.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Unreadable { get; set; }
+    /// <summary>No dice nada, ni siquiera la duración (que se sabe de cualquier archivo que se haya podido leer).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => T == null && A == null && B == null && Ms == 0;
     public long Len { get; set; }
     public long Ticks { get; set; }
 }
@@ -105,7 +111,7 @@ public sealed class MetadataCache
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
                 var tmp = _file + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(copy));
+                using (var fs = File.Create(tmp)) JsonSerializer.Serialize(fs, copy);
                 File.Move(tmp, _file, true);
             }
             catch

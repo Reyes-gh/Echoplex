@@ -13,6 +13,7 @@ public sealed partial class MainViewModel
     private readonly TailscaleNode _ts = new();
     private TailscaleNodeState _tsState = new("Stopped");
     private bool _tsBusy;
+    private bool _tsSwapping; // cambiando el paquete en segundo plano: no arrancar el de antes
     private string? _tsMessage;
     private bool _tsOpenLogin;
     private int _tsPort;
@@ -41,11 +42,19 @@ public sealed partial class MainViewModel
     private async Task RenewTailscaleAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(20));
-        bool wasRunning = false;
-        var error = await TailscaleNode.DownloadAsync(beforeSwap: () => _ui.Invoke(() => { wasRunning = _ts.IsRunning; _ts.Stop(); }));
-        if (error != null) return;
+        bool wasRunning = false, stopped = false;
+        await TailscaleNode.DownloadAsync(beforeSwap: () => _ui.Invoke(() =>
+        {
+            stopped = _tsSwapping = _tsBusy = true;
+            wasRunning = _ts.IsRunning;
+            _ts.Stop();
+            TsChanged();
+        }));
+        if (!stopped) return; // falló antes de tocar nada
         _ui.Invoke(() =>
         {
+            _tsSwapping = _tsBusy = false;
+            // también si falló el cambio: se arranca lo que haya
             if (wasRunning) _tsPort = 0; // que ApplyTailscale lo arranque otra vez, ya con el nuevo
             ApplyTailscale();
         });
@@ -54,7 +63,7 @@ public sealed partial class MainViewModel
     /// <summary>Lo arranca o lo para según los ajustes (lo llama ApplyRemote).</summary>
     private void ApplyTailscale()
     {
-        if (Settings.RemoteEnabled && Settings.RemoteTailscale && TailscaleNode.Installed)
+        if (Settings.RemoteEnabled && Settings.RemoteTailscale && TailscaleNode.Installed && !_tsSwapping)
         {
             if (!_ts.IsRunning || _tsPort != Settings.RemotePort)
             {
@@ -109,11 +118,12 @@ public sealed partial class MainViewModel
         _tsMessage = "Descargando el paquete fuera de casa…";
         TsChanged();
         var progress = new Progress<double>(p => { _tsMessage = $"Descargando el paquete fuera de casa… {p:P0}"; OnPropertyChanged(nameof(RemoteTsText)); });
-        var error = await TailscaleNode.DownloadAsync(progress, beforeSwap: () => _ui.Invoke(_ts.Stop));
-        _tsBusy = false;
+        var error = await TailscaleNode.DownloadAsync(progress, beforeSwap: () => _ui.Invoke(() => { _tsSwapping = true; _ts.Stop(); }));
+        _tsSwapping = _tsBusy = false;
         _tsMessage = error;
         TsChanged();
         if (error == null) LoginTailscale();
+        else ApplyTailscale(); // si ya se había parado, que no se quede así
     }
 
     /// <summary>Enciende el Tailscale de Echoplex y abre el inicio de sesión en el navegador.</summary>
@@ -140,12 +150,16 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Apaga y quita el paquete (y la sesión): para volver al principio.</summary>
-    public void RemoveTailscale()
+    public async void RemoveTailscale()
     {
         Settings.RemoteTailscale = false;
         SettingsStore.Save(Settings);
         _ts.Stop();
-        TailscaleNode.RemovePackage();
+        _tsBusy = true;
+        _tsMessage = "Quitando el paquete…";
+        TsChanged();
+        await Task.Run(TailscaleNode.RemovePackage); // espera a que se cierre y borra
+        _tsBusy = false;
         _tsState = new("Stopped");
         _tsMessage = null;
         TsChanged();

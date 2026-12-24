@@ -7,7 +7,8 @@ namespace Echoplex.Services;
 /// <summary>
 /// Sonoridad de una canción como la mide la norma EBU R128 (la de ReplayGain 2.0): filtro de ponderación K, bloques
 /// de 400 ms que se solapan un 75 %, y dos puertas (absoluta a −70 LUFS y relativa a 10 LU por debajo) para que los
-/// silencios y los pasajes muy flojos no cuenten. También el pico de muestra.
+/// silencios y los pasajes muy flojos no cuenten. También el pico de muestra. En 5.1 (los 6 canales de FLAC y WAV: izquierdo,
+/// derecho, central, graves y los dos traseros) el de graves no cuenta y los traseros pesan 1,41, como manda la norma.
 /// </summary>
 public sealed class LoudnessMeter
 {
@@ -62,7 +63,8 @@ public sealed class LoudnessMeter
                 double w = y + _state[z + 2];
                 _state[z + 2] = -2 * y - _rlb[3] * w + _state[z + 3];
                 _state[z + 3] = y - _rlb[4] * w;
-                _sum += w * w;
+                if (_channels != 6) _sum += w * w;
+                else if (ch != 3) _sum += ch > 3 ? 1.41 * w * w : w * w;
             }
             if (++_count == _subBlock)
             {
@@ -107,6 +109,7 @@ public static class LoudnessStore
     private static readonly object Lock = new();
     private static Dictionary<string, Entry>? _map;
     private static bool _dirty;
+    private static readonly object SaveLock = new(); // un guardado cada vez: todos escriben el mismo .tmp
 
     private static string FilePath => Path.Combine(SettingsStore.DataDirectory, "loudness.json");
 
@@ -148,22 +151,25 @@ public static class LoudnessStore
 
     public static void Save()
     {
-        Dictionary<string, Entry> copy;
-        lock (Lock)
+        lock (SaveLock)
         {
-            if (!_dirty || _map == null) return;
-            copy = new Dictionary<string, Entry>(_map);
-            _dirty = false;
-        }
-        try
-        {
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(copy));
-            File.Move(tmp, FilePath, overwrite: true);
-        }
-        catch
-        {
-            lock (Lock) _dirty = true; // se intentará en el próximo guardado
+            Dictionary<string, Entry> copy;
+            lock (Lock)
+            {
+                if (!_dirty || _map == null) return;
+                copy = new Dictionary<string, Entry>(_map);
+                _dirty = false;
+            }
+            try
+            {
+                var tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(copy));
+                File.Move(tmp, FilePath, overwrite: true);
+            }
+            catch
+            {
+                lock (Lock) _dirty = true; // se intentará en el próximo guardado
+            }
         }
     }
 }

@@ -66,11 +66,18 @@ public sealed class TailscaleNode : IDisposable
 
     private Process? _process;
     private readonly object _lock = new();
+    private int _version;  // cambia en cada parada: anula un arranque que aún esperaba
+    private bool _waiting; // arranque pendiente de que termine de cerrarse el anterior
+
+    // cierres en marcha (hasta 3 s): se esperan fuera del hilo de la interfaz
+    private static readonly object ClosingLock = new();
+    private static Task s_closing = Task.CompletedTask;
+    private static Task Closing { get { lock (ClosingLock) return s_closing; } }
 
     public TailscaleNodeState State { get; private set; } = new("Stopped");
     public event Action<TailscaleNodeState>? StateChanged;
 
-    public bool IsRunning => _process is { HasExited: false };
+    public bool IsRunning => _waiting || _process is { HasExited: false };
 
     /// <summary>Arranca el nodo (si ya estaba, lo reinicia): escucha en Tailscale en ese puerto y pasa a Echoplex.</summary>
     public void Start(int port, string hostname)
@@ -82,7 +89,33 @@ public sealed class TailscaleNode : IDisposable
             Set(new("Error", Error: "Falta el paquete fuera de casa"));
             return;
         }
-        Directory.CreateDirectory(StateDir);
+        var closing = Closing;
+        if (closing.IsCompleted)
+        {
+            Launch(exe, port, hostname);
+            return;
+        }
+        // dos a la vez compartirían la sesión: se arranca cuando el anterior haya salido
+        int version;
+        lock (_lock)
+        {
+            version = _version;
+            _waiting = true;
+        }
+        Set(new("Starting"));
+        closing.ContinueWith(_ =>
+        {
+            lock (_lock)
+            {
+                if (version != _version) return;
+                Launch(exe, port, hostname);
+                _waiting = false;
+            }
+        }, TaskScheduler.Default);
+    }
+
+    private void Launch(string exe, int port, string hostname)
+    {
         var psi = new ProcessStartInfo(exe)
         {
             UseShellExecute = false,
@@ -96,10 +129,11 @@ public sealed class TailscaleNode : IDisposable
             psi.ArgumentList.Add(a);
         try
         {
+            Directory.CreateDirectory(StateDir);
             var p = Process.Start(psi) ?? throw new InvalidOperationException("no arrancó");
             lock (_lock) _process = p;
             Set(new("Starting"));
-            p.OutputDataReceived += (_, e) => { if (e.Data != null) OnLine(e.Data); };
+            p.OutputDataReceived += (_, e) => { if (e.Data != null && _process == p) OnLine(e.Data); }; // no lo que diga uno ya parado
             p.ErrorDataReceived += (_, _) => { }; // el registro de tsnet no hace falta (solo con -v)
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
@@ -156,26 +190,59 @@ public sealed class TailscaleNode : IDisposable
     /// <summary>Cierra la sesión de Tailscale de este PC (luego habrá que iniciarla otra vez).</summary>
     public void Logout() => Send("logout");
 
+    /// <summary>Lo para sin esperar: el proceso termina de cerrarse en segundo plano.</summary>
     public void Stop()
     {
         Process? p;
-        lock (_lock) { p = _process; _process = null; }
-        if (p == null) return;
+        bool waiting;
+        lock (_lock)
+        {
+            p = _process;
+            _process = null;
+            waiting = _waiting;
+            _waiting = false;
+            _version++;
+        }
+        if (p == null)
+        {
+            if (waiting) Set(new("Stopped"));
+            return;
+        }
         Set(new("Stopped"));
         try
         {
             p.StandardInput.WriteLine("quit");
             p.StandardInput.Close();
-            if (!p.WaitForExit(3000)) p.Kill(entireProcessTree: true);
         }
         catch
         {
-            try { p.Kill(entireProcessTree: true); } catch { /* ya no está */ }
+            // ya cerrado
         }
-        p.Dispose();
+        var close = Task.Run(() =>
+        {
+            try
+            {
+                if (!p.WaitForExit(3000))
+                {
+                    p.Kill(entireProcessTree: true);
+                    p.WaitForExit(2000);
+                }
+            }
+            catch
+            {
+                // ya no está
+            }
+            p.Dispose();
+        });
+        lock (ClosingLock) s_closing = Task.WhenAll(s_closing, close);
     }
 
-    public void Dispose() => Stop();
+    /// <summary>Al salir de Echoplex: aquí sí se espera a que se cierre.</summary>
+    public void Dispose()
+    {
+        Stop();
+        Closing.Wait(5000);
+    }
 
     /// <summary>Olvida la sesión (para empezar de cero): hay que pararlo antes.</summary>
     public static void ForgetSession()
@@ -225,31 +292,8 @@ public sealed class TailscaleNode : IDisposable
                     if (total > 0) progress?.Report((double)done / total);
                 }
             }
-            if (digest is { } d && d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-            {
-                await using var fs = File.OpenRead(zip);
-                var hash = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct));
-                if (!hash.Equals(d[7..], StringComparison.OrdinalIgnoreCase))
-                {
-                    File.Delete(zip);
-                    return "La descarga no coincide con la huella publicada en GitHub; no se ha instalado.";
-                }
-            }
-            // se descomprime aparte y solo entonces se cambia por el de antes (que puede estar en marcha: se para justo antes)
-            var fresh = PackageDir + ".nuevo";
-            if (Directory.Exists(fresh)) Directory.Delete(fresh, recursive: true);
-            ZipFile.ExtractToDirectory(zip, fresh);
-            File.Delete(zip);
-            if (!File.Exists(Path.Combine(fresh, ExeName)))
-            {
-                Directory.Delete(fresh, recursive: true);
-                return $"El paquete no contiene {ExeName}.";
-            }
-            File.WriteAllText(Path.Combine(fresh, VersionFile), v.ToString());
-            beforeSwap?.Invoke();
-            if (Directory.Exists(PackageDir)) Directory.Delete(PackageDir, recursive: true);
-            Directory.Move(fresh, PackageDir);
-            return null;
+            // comprobar, descomprimir y cambiar: fuera del hilo de quien llama (beforeSwap llega desde ese otro hilo)
+            return await Task.Run(() => Install(zip, digest, v, beforeSwap), ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -257,9 +301,40 @@ public sealed class TailscaleNode : IDisposable
         }
     }
 
+    private static string? Install(string zip, string? digest, Version v, Action? beforeSwap)
+    {
+        if (digest is { } d && d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+        {
+            string hash;
+            using (var fs = File.OpenRead(zip)) hash = Convert.ToHexString(SHA256.HashData(fs));
+            if (!hash.Equals(d[7..], StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(zip);
+                return "La descarga no coincide con la huella publicada en GitHub; no se ha instalado.";
+            }
+        }
+        // se descomprime aparte y solo entonces se cambia por el de antes (que puede estar en marcha: se para justo antes)
+        var fresh = PackageDir + ".nuevo";
+        if (Directory.Exists(fresh)) Directory.Delete(fresh, recursive: true);
+        ZipFile.ExtractToDirectory(zip, fresh);
+        File.Delete(zip);
+        if (!File.Exists(Path.Combine(fresh, ExeName)))
+        {
+            Directory.Delete(fresh, recursive: true);
+            return $"El paquete no contiene {ExeName}.";
+        }
+        File.WriteAllText(Path.Combine(fresh, VersionFile), v.ToString());
+        beforeSwap?.Invoke();
+        Closing.Wait(10000);
+        if (Directory.Exists(PackageDir)) Directory.Delete(PackageDir, recursive: true);
+        Directory.Move(fresh, PackageDir);
+        return null;
+    }
+
     /// <summary>Quita el paquete descargado (y la sesión). Hay que pararlo antes.</summary>
     public static void RemovePackage()
     {
+        Closing.Wait(10000); // con el proceso aún vivo no se puede borrar
         try { if (Directory.Exists(PackageDir)) Directory.Delete(PackageDir, recursive: true); } catch { /* en uso */ }
         ForgetSession();
     }

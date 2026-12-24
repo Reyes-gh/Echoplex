@@ -22,6 +22,9 @@ public static class OneDrive
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static readonly HashSet<string> Links = new(StringComparer.Ordinal);
     private static readonly HashSet<string> Redeemed = new(StringComparer.Ordinal);
+    // enlaces caídos (hasta cuándo no probarlos): si no, cada petición lo intentaría otra vez dentro del Gate
+    private static readonly Dictionary<string, DateTime> Failed = new(StringComparer.Ordinal);
+    private static readonly TimeSpan RedeemRetry = TimeSpan.FromMinutes(5);
     private static string? _token;
     private static DateTime _expires;
     private static DateTime _obtained;
@@ -47,6 +50,7 @@ public static class OneDrive
     public static void Register(string link)
     {
         lock (Links) Links.Add(link.Trim());
+        lock (Failed) Failed.Remove(link.Trim()); // recién añadido o conectado: se prueba ya
     }
 
     public static void Unregister(string link)
@@ -84,7 +88,7 @@ public static class OneDrive
                 RemoteFile.Trace?.Invoke($"OneDrive: permiso de invitado nuevo en {clock.ElapsedMilliseconds} ms");
             }
             List<string> pending;
-            lock (Links) pending = Links.Where(l => !Redeemed.Contains(l)).ToList();
+            lock (Links) pending = Links.Where(l => !Redeemed.Contains(l) && !RecentlyFailed(l)).ToList();
             if (pending.Count > 0)
             {
                 await Task.WhenAll(pending.Select(async link =>
@@ -114,12 +118,25 @@ public static class OneDrive
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             using var resp = await RemoteFile.Client.SendAsync(req, timeout.Token).ConfigureAwait(false);
             RemoteFile.Trace?.Invoke($"OneDrive: enlace compartido canjeado ({(int)resp.StatusCode}) en {clock.ElapsedMilliseconds} ms");
+            // no por el permiso ni por el servidor ocupado: es el enlace
+            if ((int)resp.StatusCode is >= 400 and < 500 and not (401 or 408 or 429)) MarkFailed(link);
             return resp.IsSuccessStatusCode;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
+            if (ex is TaskCanceledException) MarkFailed(link); // 30 s sin contestar (sin conexión falla al momento)
             return false;
         }
+    }
+
+    private static void MarkFailed(string link)
+    {
+        lock (Failed) Failed[link] = DateTime.UtcNow + RedeemRetry;
+    }
+
+    private static bool RecentlyFailed(string link)
+    {
+        lock (Failed) return Failed.TryGetValue(link, out var until) && DateTime.UtcNow < until;
     }
 
     private sealed class State

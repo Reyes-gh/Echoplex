@@ -707,7 +707,7 @@
         <!-- ================= Módulo (disco / subcarpeta) en mitad de la lista ================= -->
         <DataTemplate DataType="{x:Type vm:GroupHeader}">
             <StackPanel>
-                <Grid Margin="56,30,56,8" Loaded="Group_Loaded">
+                <Grid Margin="56,30,56,8" Loaded="Group_Loaded" DataContextChanged="Group_DataContextChanged">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="76" />
                         <ColumnDefinition Width="*" />
@@ -766,6 +766,7 @@
         <!-- ================= Página: lista de canciones ================= -->
         <DataTemplate DataType="{x:Type vm:SongListPage}">
             <ListView ItemsSource="{Binding Items}" Style="{StaticResource PageList}" ItemContainerStyleSelector="{StaticResource RowSelector}"
+                      VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.CacheLength="0.3"
                       SelectionMode="Extended" SelectionChanged="SongList_SelectionChanged" />
         </DataTemplate>
 
@@ -1010,7 +1011,14 @@
                             </Button>
                             <TextBlock Text="Canciones" Style="{StaticResource SectionTitle}" />
                         </DockPanel>
-                        <ItemsControl ItemsSource="{Binding Songs}" ItemTemplate="{StaticResource SearchSongTemplate}" />
+                        <ItemsControl ItemsSource="{Binding Songs}" ItemTemplate="{StaticResource SearchSongTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <!-- la altura de SearchSongTemplate -->
+                                    <local:RowsPanel RowHeight="46" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
                     </StackPanel>
                     <StackPanel Visibility="{Binding Artists, Converter={StaticResource NullVis}}">
                         <TextBlock Text="Artistas" Style="{StaticResource SectionTitle}" />

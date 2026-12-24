@@ -150,14 +150,26 @@ public static class SongColumns
             Hosts.Add(new WeakReference<Grid>(grid));
         }
         Apply(grid);
-        // al fijar la propiedad en XAML las celdas aún no están dentro: se recolocan al cargar
-        grid.Loaded += (s, _) => Apply((Grid)s);
+        // al fijar la propiedad en XAML las celdas aún no están dentro: se colocan en cuanto lo están, antes de medir la fila
+        // por primera vez (hacerlo al cargar obligaba a calcular cada fila dos veces)
+        if (!grid.IsInitialized) grid.Initialized += (s, _) => Apply((Grid)s!);
+        grid.Loaded += (s, _) =>
+        {
+            // al volver a la pantalla, solo si el diseño ha cambiado mientras no estaba
+            if (s is Grid g && (int)g.GetValue(AppliedProperty) != _design) Apply(g);
+        };
     }
 
     private static int _hostsAdded;
 
+    // número del diseño actual, y con cuál se colocó por última vez cada Grid
+    private static int _design = 1;
+    private static readonly DependencyProperty AppliedProperty = DependencyProperty.RegisterAttached(
+        "Applied", typeof(int), typeof(SongColumns), new PropertyMetadata(0));
+
     private static void ApplyAll()
     {
+        _design++;
         List<Grid> live;
         lock (Hosts)
         {
@@ -186,6 +198,7 @@ public static class SongColumns
                 : c.Star ? new GridLength(c.Value, GridUnitType.Star) : new GridLength(c.Value);
         }
         var extra = _columns.First(c => c.Key == "extra");
+        if (grid.Children.Count > 0) grid.SetValue(AppliedProperty, _design);
         foreach (UIElement child in grid.Children)
         {
             if (GetKey(child) is not { } key) continue;

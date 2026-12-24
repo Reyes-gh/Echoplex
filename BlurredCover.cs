@@ -29,13 +29,16 @@ public sealed class BlurredCover : FrameworkElement
     public double Radius { get; set; } = 45;
 
     private const int Downscale = 4;
-    /// <summary>Mientras cambia el tamaño, la imagen se estira hasta un 6 % antes de rehacerla; al pararse, se rehace exacta.</summary>
+    /// <summary>
+    /// Mientras cambia el tamaño se estira la que hay; si se aleja más de un 6 %, se va rehaciendo en otro hilo sin parar la
+    /// ventana, y al quedarse quieto se rehace exacta.
+    /// </summary>
     private const double StretchTolerance = 0.06;
 
     private BitmapSource? _blurred;
     private BitmapSource? _blurredFrom;
     private Size _blurredSize;
-    private bool _exact;
+    private bool _pending;
     private readonly DispatcherTimer _settle;
 
     public BlurredCover()
@@ -43,10 +46,9 @@ public sealed class BlurredCover : FrameworkElement
         _settle = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(160) };
         _settle.Tick += (s, e) =>
         {
+            if (_pending) return; // la que se está haciendo ya casi está: se mira otra vez en el siguiente tic
             _settle.Stop();
-            if (_blurredSize == RenderSize) return;
-            _exact = true;
-            InvalidateVisual();
+            if (_blurredSize != RenderSize && Source is { } source) RebuildAside(source, RenderSize);
         };
     }
 
@@ -62,7 +64,7 @@ public sealed class BlurredCover : FrameworkElement
         var size = RenderSize;
         if (source == null || size.Width < 1 || size.Height < 1) return;
 
-        if (_blurred == null || !ReferenceEquals(source, _blurredFrom) || (_exact && size != _blurredSize))
+        if (_blurred == null || !ReferenceEquals(source, _blurredFrom))
         {
             Rebuild(source, size);
         }
@@ -70,16 +72,10 @@ public sealed class BlurredCover : FrameworkElement
         {
             bool near = Math.Abs(size.Width - _blurredSize.Width) <= size.Width * StretchTolerance
                         && Math.Abs(size.Height - _blurredSize.Height) <= size.Height * StretchTolerance;
-            if (near)
-            {
-                // redimensionando: de momento la que hay, estirada; exacta cuando el tamaño se quede quieto
-                _settle.Stop();
-                _settle.Start();
-            }
-            else
-            {
-                Rebuild(source, size);
-            }
+            if (!near) RebuildAside(source, size);
+            // redimensionando: de momento la que hay, estirada; exacta cuando el tamaño se quede quieto
+            _settle.Stop();
+            _settle.Start();
         }
         dc.DrawImage(_blurred, new Rect(size));
     }
@@ -89,7 +85,28 @@ public sealed class BlurredCover : FrameworkElement
         _blurred = Blur(source, size, Radius);
         _blurredFrom = source;
         _blurredSize = size;
-        _exact = false;
+    }
+
+    /// <summary>Como <see cref="Rebuild"/>, en el hilo de dibujo; mientras tanto se sigue viendo la anterior.</summary>
+    private async void RebuildAside(BitmapSource source, Size size)
+    {
+        if (!source.IsFrozen)
+        {
+            Rebuild(source, size);
+            return;
+        }
+        if (_pending) return; // de una en una: al acabar se mira si hace falta otra
+        _pending = true;
+        double radius = Radius;
+        BitmapSource? made = null;
+        try { made = await Services.RenderThread.Run(() => Blur(source, size, radius)); }
+        catch { /* sin memoria de vídeo: se queda la que hay */ }
+        _pending = false;
+        if (made == null || !ReferenceEquals(source, Source) || !ReferenceEquals(source, _blurredFrom)) return;
+        _blurred = made;
+        _blurredFrom = source;
+        _blurredSize = size;
+        InvalidateVisual();
     }
 
     /// <summary>La portada en w×h (UniformToFill) con un desenfoque gaussiano de radio r, calculada a 1/4 de resolución.</summary>

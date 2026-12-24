@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
+
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Echoplex.Models;
@@ -12,13 +12,24 @@ public abstract class PageBase : ObservableObject
     public string Glyph { get; init; } = "";
     public string Breadcrumb { get; init; } = "";
     public virtual bool HasFilter => false;
+    /// <summary>Las canciones de la biblioteca con las que se hizo: si al volver a ella son otras, se rehace.</summary>
+    public object? MadeWith { get; set; }
+    /// <summary>Sus tarjetas y cabeceras de disco: piden su portada al aparecer en pantalla.</summary>
+    public virtual IEnumerable<IHasCover> Covered => Array.Empty<IHasCover>();
+}
+
+/// <summary>Algo que pide su portada al aparecer en pantalla (<see cref="CoverRequested"/>: ya la ha pedido).</summary>
+public interface IHasCover
+{
+    BitmapSource? Cover { get; set; }
+    bool CoverRequested { get; set; }
 }
 
 public sealed record PropertyItem(string Glyph, string Label, string Value);
 
 public enum CardKind { Folder, Album, Artist, Playlist, Song, Favorites, AllMusic, History, Recent, Genre }
 
-public sealed partial class CardVm : ObservableObject
+public sealed partial class CardVm : ObservableObject, IHasCover
 {
     public CardVm(CardKind kind, string key, string title, string subtitle, string glyph = "")
     {
@@ -62,7 +73,7 @@ public sealed class SongRow
 }
 
 /// <summary>Cabecera de módulo en mitad de la lista: un disco / subcarpeta con su portada.</summary>
-public sealed partial class GroupHeader : ObservableObject
+public sealed partial class GroupHeader : ObservableObject, IHasCover
 {
     public GroupHeader(SongListPage page, string directory, string kicker, string title, List<Song> songs)
     {
@@ -110,6 +121,7 @@ public sealed partial class SongListPage : PageBase
     private readonly ListHeader _header;
     private readonly List<string?>? _extras;
     private readonly Dictionary<string, GroupHeader> _groups = new(StringComparer.OrdinalIgnoreCase);
+    public override IEnumerable<IHasCover> Covered => _groups.Values;
 
     public SongListPage(string id, ListKind kind, List<Song> songs, List<string?>? extras = null)
     {
@@ -125,6 +137,17 @@ public sealed partial class SongListPage : PageBase
     private bool _built;
 
     /// <summary>Construye la lista la primera vez que se muestra la página.</summary>
+    /// <summary>La misma página, rehecha tras un reescaneo: sigue filtrada y ordenada como estaba. Antes de enseñarla.</summary>
+    public void LookLike(SongListPage before)
+    {
+        if (_built || before.Kind != Kind) return;
+#pragma warning disable MVVMTK0034 // sin avisar del cambio: aún no la ve nadie, y así se construye una sola vez
+        _filter = before.Filter;
+#pragma warning restore MVVMTK0034
+        SortKey = before.SortKey;
+        SortDescending = before.SortDescending;
+    }
+
     public void EnsureBuilt()
     {
         if (_built) return;
@@ -135,7 +158,15 @@ public sealed partial class SongListPage : PageBase
     public string Id { get; }
     public ListKind Kind { get; }
     public List<Song> Songs { get; }
-    public List<Song> Visible { get; private set; } = new();
+    public List<Song> Visible
+    {
+        get
+        {
+            if (_rebuilding) Rebuild(); // se pide (para reproducirla) antes de que acabe de filtrarse
+            return _visible;
+        }
+    }
+    private List<Song> _visible = new();
     public override bool HasFilter => true;
 
     public string? Description { get; init; }
@@ -223,7 +254,7 @@ public sealed partial class SongListPage : PageBase
     public string BpmSort => SortGlyph("bpm");
     public string ExtraSort => SortGlyph("extra");
 
-    partial void OnFilterChanged(string value) => Rebuild();
+    partial void OnFilterChanged(string value) => RebuildSoon();
 
     public void SortBy(string? key)
     {
@@ -243,26 +274,63 @@ public sealed partial class SongListPage : PageBase
         }
         foreach (var n in new[] { nameof(TitleSort), nameof(ArtistSort), nameof(AlbumSort), nameof(DurationSort), nameof(FormatSort), nameof(BpmSort), nameof(ExtraSort) })
             OnPropertyChanged(n);
-        Rebuild();
+        RebuildSoon();
     }
+
+    /// <summary>A partir de cuántas canciones se filtra y se ordena fuera del hilo de la interfaz (con menos es instantáneo).</summary>
+    private const int BigList = 1000;
+    private int _rebuildNumber;
+    private bool _rebuilding;
+    private readonly object _groupsLock = new();
 
     public void Rebuild()
     {
         _built = true;
+        _rebuildNumber++;
+        Show(Arrange(Filter, SortKey, SortDescending));
+    }
+
+    /// <summary>Tras escribir en el filtro o cambiar el orden: en una lista grande, sin parar la interfaz mientras se calcula.</summary>
+    private async void RebuildSoon()
+    {
+        if (Songs.Count < BigList)
+        {
+            Rebuild();
+            return;
+        }
+        _built = true;
+        int number = ++_rebuildNumber;
+        _rebuilding = true;
+        string filter = Filter;
+        string? key = SortKey;
+        bool descending = SortDescending;
+        var arranged = await Task.Run(() => Arrange(filter, key, descending));
+        if (number == _rebuildNumber) Show(arranged); // si no, ya se pidió otra después
+    }
+
+    private void Show((List<Song> Songs, List<object> Items) arranged)
+    {
+        _rebuilding = false;
+        _visible = arranged.Songs;
+        ColumnsOnTop = HasRows && !(arranged.Items.Count > 1 && arranged.Items[1] is GroupHeader);
+        Items = arranged.Items;
+    }
+
+    private (List<Song>, List<object>) Arrange(string filter, string? sortKey, bool descending)
+    {
         IEnumerable<(Song s, int i)> q = Songs.Select((s, i) => (s, i));
 
-        var terms = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (terms.Length > 0)
-        {
-            var ci = CultureInfo.InvariantCulture.CompareInfo;
-            const CompareOptions opts = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-            q = q.Where(x => terms.All(t =>
-                ci.IndexOf(x.s.Title, t, opts) >= 0 || ci.IndexOf(x.s.Artist, t, opts) >= 0 || ci.IndexOf(x.s.Album, t, opts) >= 0));
-        }
+        var match = new Services.TextFilter(filter);
+        if (!match.IsEmpty)
+            q = q.Where(x =>
+            {
+                var plain = x.s.FilterTexts;
+                return match.Matches(x.s.Title, plain[0], x.s.Artist, plain[1], x.s.Album, plain[2]);
+            });
 
-        if (SortKey != null)
+        if (sortKey != null)
         {
-            Func<(Song s, int i), object> sel = SortKey switch
+            Func<(Song s, int i), object> sel = sortKey switch
             {
                 "title" => x => x.s.Title,
                 "artist" => x => x.s.Artist,
@@ -276,13 +344,12 @@ public sealed partial class SongListPage : PageBase
             var cmp = Comparer<object>.Create((a, b) => a is string sa && b is string sb
                 ? Services.NaturalComparer.Instance.Compare(sa, sb)
                 : Comparer<object>.Default.Compare(a, b));
-            q = SortDescending ? q.OrderByDescending(sel, cmp) : q.OrderBy(sel, cmp);
+            q = descending ? q.OrderByDescending(sel, cmp) : q.OrderBy(sel, cmp);
         }
 
         var list = q.ToList();
-        Visible = list.Select(x => x.s).ToList();
         var items = new List<object>(list.Count + 1) { _header };
-        bool group = GroupByFolder && SortKey == null;
+        bool group = GroupByFolder && sortKey == null;
         string? dir = null;
         int inGroup = 0;
         Dictionary<string, List<Song>>? byDir = null; // canciones por carpeta, en una sola pasada y solo si hace falta
@@ -293,13 +360,12 @@ public sealed partial class SongListPage : PageBase
             {
                 dir = s.Directory;
                 inGroup = 0;
-                items.Add(GetGroup(dir, ref byDir));
+                lock (_groupsLock) items.Add(GetGroup(dir, ref byDir));
             }
             inGroup++;
             items.Add(new SongRow(s, k, _extras != null && list[k].i < _extras.Count ? _extras[list[k].i] : null, group ? inGroup : null));
         }
-        ColumnsOnTop = HasRows && !(items.Count > 1 && items[1] is GroupHeader);
-        Items = items;
+        return (list.Select(x => x.s).ToList(), items);
     }
 
     private GroupHeader GetGroup(string dir, ref Dictionary<string, List<Song>>? byDir)
@@ -390,6 +456,8 @@ public sealed partial class GalleryPage : PageBase
     private readonly GalleryHeader _header;
     private int _columns = 5;
 
+    public override IEnumerable<IHasCover> Covered => Cards;
+
     public GalleryPage(List<CardVm> cards)
     {
         Cards = cards;
@@ -416,13 +484,8 @@ public sealed partial class GalleryPage : PageBase
     private void Rebuild()
     {
         IEnumerable<CardVm> q = Cards;
-        var terms = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (terms.Length > 0)
-        {
-            var ci = CultureInfo.InvariantCulture.CompareInfo;
-            const CompareOptions opts = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-            q = q.Where(c => terms.All(t => ci.IndexOf(c.Title, t, opts) >= 0 || ci.IndexOf(c.Subtitle, t, opts) >= 0));
-        }
+        var match = new Services.TextFilter(Filter);
+        if (!match.IsEmpty) q = q.Where(c => match.Matches(c.Title, Services.TextFilter.Plain(c.Title), c.Subtitle, Services.TextFilter.Plain(c.Subtitle)));
         var rows = new List<object> { _header };
         rows.AddRange(q.Chunk(_columns).Select(c => (object)c.ToList()));
         Rows = rows;
@@ -470,6 +533,7 @@ public sealed class HomePage : PageBase
     public string DateText { get; init; } = "";
     public List<CardVm> QuickLinks { get; init; } = new();
     public List<HomeSection> Sections { get; init; } = new();
+    public override IEnumerable<IHasCover> Covered => QuickLinks.Concat(Sections.SelectMany(s => s.Cards));
 }
 
 public sealed partial class SearchPage : PageBase
@@ -478,25 +542,73 @@ public sealed partial class SearchPage : PageBase
     public string Filter { get; set; } = "";
 
     [ObservableProperty] private string _query = "";
-    [ObservableProperty] private List<SongRow> _songs = new();
+    /// <summary>Siempre la misma lista: al cambiar una canción por otra se aprovecha su fila ya dibujada.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<SongRow> Songs { get; } = new();
     [ObservableProperty] private List<CardVm> _artists = new();
     [ObservableProperty] private List<CardVm> _albums = new();
     [ObservableProperty] private List<CardVm> _folders = new();
     [ObservableProperty] private List<CardVm> _playlists = new();
+    public override IEnumerable<IHasCover> Covered => Artists.Concat(Albums).Concat(Folders).Concat(Playlists);
     [ObservableProperty] private int _totalSongs;
     [ObservableProperty] private bool _hasQuery;
     [ObservableProperty] private bool _noResults;
 
-    public void SetResults(List<SongRow> songs, int total, List<CardVm> artists, List<CardVm> albums, List<CardVm> folders, List<CardVm> playlists)
+    private int _version;
+    /// <summary>Cuántas filas se dibujan de una vez.</summary>
+    private const int RowsAtOnce = 10;
+
+    /// <summary>
+    /// Enseña lo encontrado por partes, de arriba abajo, dejando entre una y otra que la ventana atienda lo que se escribe y
+    /// pinte. Lo que no cambia respecto a lo de antes no se vuelve a dibujar.
+    /// </summary>
+    public async void SetResults(List<SongRow> songs, int total, List<CardVm> artists, List<CardVm> albums, List<CardVm> folders, List<CardVm> playlists)
     {
-        Songs = songs;
+        int version = ++_version;
+        async Task<bool> Next()
+        {
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            return version == _version;
+        }
+
         TotalSongs = total;
-        Artists = artists;
-        Albums = albums;
-        Folders = folders;
-        Playlists = playlists;
         HasQuery = Query.Trim().Length > 0;
         NoResults = HasQuery && total == 0 && artists.Count == 0 && albums.Count == 0 && folders.Count == 0 && playlists.Count == 0;
+        bool hadSongs = Songs.Count > 0;
+        while (Songs.Count > songs.Count) Songs.RemoveAt(Songs.Count - 1);
+        for (int i = 0, drawn = 0; i < songs.Count; i++)
+        {
+            if (i < Songs.Count && Songs[i].Song == songs[i].Song) continue;
+            if (drawn++ == RowsAtOnce)
+            {
+                drawn = 1;
+                if (hadSongs != Songs.Count > 0) OnPropertyChanged(nameof(Songs)); // enseña u oculta la sección
+                hadSongs = Songs.Count > 0;
+                if (!await Next()) return;
+            }
+            if (i < Songs.Count) Songs[i] = songs[i];
+            else Songs.Add(songs[i]);
+        }
+        if (hadSongs != Songs.Count > 0) OnPropertyChanged(nameof(Songs));
+
+        // en el orden en que salen en la página
+        foreach (var (now, before, show) in new (List<CardVm>, List<CardVm>, Action<List<CardVm>>)[]
+                 {
+                     (artists, Artists, c => Artists = c), (albums, Albums, c => Albums = c),
+                     (playlists, Playlists, c => Playlists = c), (folders, Folders, c => Folders = c),
+                 })
+        {
+            var cards = Keep(before, now);
+            if (ReferenceEquals(cards, before)) continue;
+            if (cards.Count > 0 && !await Next()) return;
+            show(cards);
+        }
+    }
+
+    private static List<CardVm> Keep(List<CardVm> before, List<CardVm> now)
+    {
+        for (int i = 0; i < now.Count; i++)
+            if (before.Find(b => b.Key == now[i].Key && b.Title == now[i].Title && b.Subtitle == now[i].Subtitle && b.Song == now[i].Song) is { } same) now[i] = same;
+        return now.SequenceEqual(before) ? before : now;
     }
 }
 

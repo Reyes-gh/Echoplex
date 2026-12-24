@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Echoplex.Services;
 using Echoplex.ViewModels;
@@ -45,6 +46,13 @@ public partial class MainWindow
         {
             if (e.PropertyName == nameof(MainViewModel.LightWhenAway)) UpdateAway();
         };
+        // también al cambiar de canción (la de antes, si era en línea, estaba entera en memoria) y al pausar
+        _vm.Player.SongOpened += _ => RestSoon();
+        _vm.Player.PropertyChanged += (s, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerService.IsPlaying) && !_vm.Player.IsPlaying) RestSoon();
+        };
+        _restTimer.Tick += (s, e) => Rest();
         Closed += (s, e) =>
         {
             if (_cloakHook != IntPtr.Zero) UnhookWinEvent(_cloakHook);
@@ -61,6 +69,41 @@ public partial class MainWindow
         else LeaveAway();
     }
 
+    // con un respiro: si solo se minimiza un momento no hay nada que soltar, y la canción nueva ya está abierta
+    private readonly DispatcherTimer _restTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private CancellationTokenSource? _rest;
+
+    private void RestSoon()
+    {
+        if (!Anim.Away) return;
+        _restTimer.Stop();
+        _restTimer.Start();
+    }
+
+    /// <summary>Suelta la memoria que no hace falta mientras la ventana no se ve. Lo que hay en pantalla se queda como está.</summary>
+    private void Rest()
+    {
+        _restTimer.Stop();
+        if (!Anim.Away) return;
+        var onScreen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        void Look(DependencyObject at)
+        {
+            if (at is FrameworkElement { DataContext: IHasCover item }) onScreen.Add(item);
+            for (int i = 0, n = VisualTreeHelper.GetChildrenCount(at); i < n; i++) Look(VisualTreeHelper.GetChild(at, i));
+        }
+        Look(PageHost);
+        _vm.ReleaseCovers(onScreen);
+        StopResting();
+        var ct = (_rest = new CancellationTokenSource()).Token;
+        Task.Run(() => LightMode.GiveBackMemory(() => _vm.Player.WantsToPlay, ct));
+    }
+
+    private void StopResting()
+    {
+        _rest?.Cancel();
+        _rest = null;
+    }
+
     private void EnterAway()
     {
         Anim.Away = true;  // barras de la carpeta, fundidos de la letra, transiciones
@@ -70,10 +113,13 @@ public partial class MainWindow
         _fullLyrics.Stop();
         UpdateAuroraRunning();
         UpdateFullRunning();
+        RestSoon();
     }
 
     private void LeaveAway()
     {
+        _restTimer.Stop();
+        StopResting();
         // todavía con Anim.Away puesto: lo que se pone al día llega de golpe, sin fundidos ni deslizamientos
         LightMode.Set(false);
         _vm.Away = false; // la línea de la letra que suena

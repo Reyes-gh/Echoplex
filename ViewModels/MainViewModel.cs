@@ -100,7 +100,7 @@ public sealed partial class MainViewModel : ObservableObject
         _isDark = Themes.Get(Settings.Theme).IsDark;
         _animationsOn = Settings.Animations;
 
-        _searchTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Normal,
+        _searchTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(90), DispatcherPriority.Normal,
             (s, e) => { ((DispatcherTimer)s!).Stop(); if (_pendingSearch != null) RunSearch(_pendingSearch); }, ui);
         _searchTimer.Stop();
         // prioridad normal: con la de fondo, las animaciones (pantalla completa, fondos animados) podían retrasarlo
@@ -211,9 +211,13 @@ public sealed partial class MainViewModel : ObservableObject
         });
         UserData.PopulatePlaylists();
         OnPropertyChanged(nameof(Playlists));
+        if (UserData.Unreadable || SettingsStore.Unreadable)
+            ShowToast("Otro programa tiene cogidos tus datos y no se han podido leer. Reinicia Echoplex: lo que cambies ahora no se guardará.", 20);
         _saveTimer.Start();
 
-        if (!Library.Roots.Any(r => OnlineLibrary.IsOnlineRoot(r) || Directory.Exists(r)))
+        // fuera del hilo de la interfaz: con una unidad de red apagada, Windows tarda muchos segundos en contestar
+        var roots = Library.Roots;
+        if (!await Task.Run(() => roots.Any(r => OnlineLibrary.IsOnlineRoot(r) || Directory.Exists(r))))
         {
             NeedsFolder = true;
             StatusText = Library.Roots.Count == 0
@@ -222,7 +226,17 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        await Task.Run(() => Library.Load(_cache));
+        try
+        {
+            await Task.Run(() => Library.Load(_cache));
+        }
+        catch (Exception ex)
+        {
+            // p. ej. un disco que se desconecta a medias: antes se quedaba en «Cargando…» para siempre
+            NeedsFolder = true;
+            StatusText = "No se pudo leer la carpeta:\n" + ex.Message;
+            return;
+        }
         OnLibraryLoaded(resetNavigation: true, previousCount: -1);
         RestoreLastSession();
         // las carpetas en línea salen ya con su índice guardado; aquí se mira si han cambiado
@@ -422,8 +436,10 @@ public sealed partial class MainViewModel : ObservableObject
     private void RefreshMusicFolders()
     {
         MusicFolders.Clear();
+        // si existe lo dice el recorrido que se acaba de hacer (preguntárselo al disco aquí paraba la ventana con uno de red apagado)
+        var present = new HashSet<string>(Library.PresentRoots, StringComparer.OrdinalIgnoreCase);
         foreach (var r in Library.Roots.Where(r => !OnlineLibrary.IsOnline(r)))
-            MusicFolders.Add(new MusicFolderItem(r, Directory.Exists(r), Library.GetCount(r)));
+            MusicFolders.Add(new MusicFolderItem(r, present.Contains(r), Library.GetCount(r)));
         RefreshOnlineFolders();
     }
 
@@ -433,6 +449,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (IsLoading) return;
         int before = Library.Songs.Count;
         _fileAlbums.Clear();
+        if (announce) Covers.ClearCache(); // pedido a mano: también las portadas, por si han cambiado
         if (!await ReloadLibraryAsync(null, reset: false) || !announce && before == SongCount) return;
         int diff = SongCount - before;
         ShowToast(diff == 0 ? "La biblioteca ya estaba al día"
@@ -475,10 +492,10 @@ public sealed partial class MainViewModel : ObservableObject
             return false;
         }
         // sin cambios (p. ej. un archivo que no es música): ni el árbol ni la página se tocan
+        foreach (var (song, cloud) in result.Cloud) song.IsCloud = cloud;
         if (result.Changed || reset) OnLibraryLoaded(reset, 0);
         else
         {
-            foreach (var (song, cloud) in result.Cloud) song.IsCloud = cloud;
             if (result.Cloud.Count > 0) (CurrentPage as SongListPage)?.RefreshProperties();
             StartWatcher(); // como tras cualquier reescaneo: si uno dejó de vigilar (p. ej. tras un error), vuelve
         }
@@ -547,33 +564,66 @@ public sealed partial class MainViewModel : ObservableObject
     private void RefreshCurrentPage()
     {
         KeepingScroll = true;
-        try
+        try { RebuildPage(CurrentPage); }
+        finally { KeepingScroll = false; }
+    }
+
+    /// <summary>Vuelve a hacer una página con las canciones que hay ahora (la enseña <see cref="ReplacePage"/>).</summary>
+    private void RebuildPage(PageBase? page)
+    {
+        // sus etiquetas pueden haber cambiado de nombre el álbum, el artista o el género: se sigue a sus canciones
+        Song? One() => (page as SongListPage)?.Songs.Select(s => Library.Find(s.Path)).FirstOrDefault(s => s != null);
+        switch (page)
         {
-            switch (CurrentPage)
-            {
-                case SongListPage { Kind: ListKind.Folder, FolderPath: { } folder }:
-                    if (Library.HasFolder(folder)) OpenFolder(folder, replace: true);
-                    else ReplacePage(BuildHome());
-                    break;
-                case SongListPage { Kind: ListKind.Favorites }:
-                    OpenFavorites(replace: true);
-                    break;
-                case HomePage:
-                    ReplacePage(BuildHome());
-                    break;
-            }
-        }
-        finally
-        {
-            KeepingScroll = false;
+            case SongListPage { Kind: ListKind.Folder, FolderPath: { } folder }:
+                if (Library.HasFolder(folder)) OpenFolder(folder, replace: true);
+                else ReplacePage(BuildHome());
+                break;
+            case SongListPage { Kind: ListKind.Favorites }:
+                OpenFavorites(replace: true);
+                break;
+            case SongListPage { Kind: ListKind.Playlist, Playlist: { } playlist }:
+                OpenPlaylist(playlist, replace: true);
+                break;
+            case SongListPage { Kind: ListKind.Album, AlbumKey: { } album }:
+                if (Library.GetAlbum(album) == null && One() is { } moved) album = LibraryService.AlbumKey(moved);
+                if (Library.GetAlbum(album) != null) OpenAlbum(album, replace: true);
+                else ReplacePage(BuildHome());
+                break;
+            case SongListPage { Kind: ListKind.Artist, ArtistName: { } artist }:
+                if (Library.SongsByArtist(artist).Count == 0 && One() is { } renamed) artist = renamed.ArtistKey;
+                if (Library.SongsByArtist(artist).Count > 0) OpenArtist(artist, replace: true);
+                else ReplacePage(BuildHome());
+                break;
+            case SongListPage { Kind: ListKind.Genre, Title: var genre }:
+                if (Library.SongsByGenre(genre).Count == 0 && One() is { Genre.Length: > 0 } other) genre = other.Genre;
+                if (Library.SongsByGenre(genre).Count > 0) OpenGenre(genre, replace: true);
+                else ReplacePage(BuildHome());
+                break;
+            case SongListPage { Kind: ListKind.History }:
+                OpenHistory(replace: true);
+                break;
+            case SongListPage { Kind: ListKind.Recent }:
+                OpenRecent(replace: true);
+                break;
+            case HomePage:
+                ReplacePage(BuildHome());
+                break;
         }
     }
 
     /// <summary>La página se está rehaciendo por un reescaneo: la vista se queda por donde iba en vez de volver arriba.</summary>
     public bool KeepingScroll { get; private set; }
 
+    private volatile bool _watcherFailed;
+    private volatile bool _watchWrites = true;
+
     private void StartWatcher()
     {
+        // ya vigila esas carpetas y sin fallos: rehacerlo perdería lo que pase entremedias
+        var watched = Library.PresentRoots.Where(r => !OnlineLibrary.IsOnline(r)).ToList();
+        if (_rescanTimer != null && !_watcherFailed && _watchers.Select(w => w.Path).SequenceEqual(watched, StringComparer.OrdinalIgnoreCase)) return;
+        _watcherFailed = false;
         foreach (var old in _watchers) old.Dispose();
         _watchers.Clear();
         if (_rescanTimer == null)
@@ -582,21 +632,33 @@ public sealed partial class MainViewModel : ObservableObject
                 (s, e) => { ((DispatcherTimer)s!).Stop(); _ = RescanAsync(announce: false); }, _ui);
             _rescanTimer.Stop();
         }
-        foreach (var root in Library.PresentRoots.Where(r => !OnlineLibrary.IsOnline(r)))
+        foreach (var root in watched)
         {
             try
             {
                 var w = new FileSystemWatcher(root)
                 {
                     IncludeSubdirectories = true,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes
+                                   | (_watchWrites ? NotifyFilters.LastWrite | NotifyFilters.Size : 0), // editar las etiquetas en el sitio
                     InternalBufferSize = 64 * 1024,
                 };
                 w.Created += (s, e) => OnFileSystemEvent(e.FullPath);
                 w.Deleted += (s, e) => OnFileSystemEvent(e.FullPath);
-                w.Renamed += (s, e) => OnFileSystemEvent(e.FullPath);
-                w.Changed += (s, e) => OnAttributesChanged(e.FullPath);
-                w.Error += (s, e) => _ui.BeginInvoke(ScheduleRescan);
+                w.Renamed += (s, e) =>
+                {
+                    if (CoverService.IsImage(Path.GetExtension(e.OldFullPath))) ForgetCovers(e.OldFullPath);
+                    OnFileSystemEvent(e.FullPath);
+                };
+                w.Changed += (s, e) => OnFileChanged(e.FullPath);
+                w.Error += (s, e) =>
+                {
+                    // demasiados avisos (una unidad entera donde escriben otros programas): sin los de escritura, o se
+                    // reescanearía una y otra vez
+                    if (e.GetException() is InternalBufferOverflowException) _watchWrites = false;
+                    _watcherFailed = true;
+                    _ui.BeginInvoke(ScheduleRescan);
+                };
                 w.EnableRaisingEvents = true;
                 _watchers.Add(w);
             }
@@ -612,6 +674,7 @@ public sealed partial class MainViewModel : ObservableObject
         var name = Path.GetFileName(path);
         if (name.StartsWith('~') || name.StartsWith('.')) return;
         var ext = Path.GetExtension(path);
+        if (CoverService.IsImage(ext)) ForgetCovers(path);
         // audio, o algo sin extensión conocida (probablemente una carpeta): hay que reescanear
         if (!LibraryService.AudioExtensions.Contains(ext) && IgnoredExtensions.Contains(ext)) return;
         if (InHiddenFolder(path)) return;
@@ -640,11 +703,27 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// A una canción le cambiaron los atributos: OneDrive la descargó o liberó espacio (también desde el Explorador).
-    /// Se juntan y se miran a la vez un segundo después, sin reescanear nada.
+    /// Una imagen nueva, cambiada o quitada: la próxima vez que haga falta la portada de su carpeta se vuelve a mirar (antes
+    /// no salía hasta reiniciar). Los avisos llegan de otro hilo, y la memoria de portadas lo admite.
     /// </summary>
-    private void OnAttributesChanged(string path)
+    private void ForgetCovers(string image)
     {
+        if (Path.GetDirectoryName(image) is not { } dir) return;
+        Covers.Forget(dir);
+        _ui.BeginInvoke(() => _server?.Invalidate());
+    }
+
+    /// <summary>
+    /// A una canción le cambiaron los atributos: OneDrive la descargó o liberó espacio (también desde el Explorador); o la
+    /// ha cambiado otro programa (sus etiquetas, por ejemplo). Se juntan y se miran a la vez un segundo después.
+    /// </summary>
+    private void OnFileChanged(string path)
+    {
+        if (CoverService.IsImage(Path.GetExtension(path)))
+        {
+            ForgetCovers(path);
+            return;
+        }
         if (!LibraryService.AudioExtensions.Contains(Path.GetExtension(path))) return;
         lock (_attributesPending)
             if (!_attributesPending.Add(path) || _attributesPending.Count > 1) return;
@@ -661,22 +740,37 @@ public sealed partial class MainViewModel : ObservableObject
         }
         var states = await Task.Run(() => paths.Select(p =>
         {
-            try { return (path: p, cloud: (bool?)LibraryService.IsCloudOnly(File.GetAttributes(p))); }
-            catch { return (path: p, cloud: (bool?)null); } // ya no está: lo arregla el reescaneo
+            try
+            {
+                var f = new FileInfo(p);
+                return (path: p, cloud: (bool?)LibraryService.IsCloudOnly(f.Attributes), length: f.Length, modified: f.LastWriteTimeUtc.Ticks);
+            }
+            catch { return (path: p, cloud: (bool?)null, length: 0L, modified: 0L); } // ya no está: lo arregla el reescaneo
         }).ToList());
         bool changed = false;
-        foreach (var (path, cloud) in states)
+        foreach (var (path, cloud, length, modified) in states)
         {
-            if (cloud is not { } c || Library.Find(path) is not { } song || song.IsCloud == c) continue;
+            if (cloud is not { } c || Library.Find(path) is not { } song) continue;
+            if (song.Length != length || song.LastWriteTicks != modified)
+            {
+                Covers.Forget(song.Directory); // la portada de dentro también puede ser otra
+                ScheduleRescan(); // y hay que leer sus etiquetas
+            }
+            if (song.IsCloud == c) continue;
             song.IsCloud = c;
             changed = true;
         }
         if (changed) (CurrentPage as SongListPage)?.RefreshProperties();
     }
 
+    private long _rescanAsked;
+
     private void ScheduleRescan()
     {
         if (_rescanTimer == null) return;
+        // espera a que acaben los cambios, pero no más de medio minuto (una copia larga no puede retrasarlo sin fin)
+        if (!_rescanTimer.IsEnabled) _rescanAsked = Environment.TickCount64;
+        else if (Environment.TickCount64 - _rescanAsked > 30_000) return;
         _rescanTimer.Stop();
         _rescanTimer.Start();
     }
@@ -782,6 +876,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void Navigate(PageBase page, bool addHistory = true)
     {
         (page as SongListPage)?.EnsureBuilt();
+        page.MadeWith = Library.Songs;
         if (addHistory && CurrentPage != null)
         {
             _back.Push(CurrentPage);
@@ -793,7 +888,16 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void ReplacePage(PageBase page)
     {
+        if (_renewing != null)
+        {
+            // la de Atrás o Adelante, rehecha antes de enseñarla
+            if (page is SongListPage fresh) fresh.LookLike(_renewing);
+            _renewed = page;
+            return;
+        }
+        if (KeepingScroll && page is SongListPage now && CurrentPage is SongListPage before) now.LookLike(before);
         (page as SongListPage)?.EnsureBuilt();
+        page.MadeWith = Library.Songs;
         _replacingPage = true;
         CurrentPage = page;
         _replacingPage = false;
@@ -864,7 +968,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_back.Count == 0) return;
         if (CurrentPage != null) _forward.Push(CurrentPage);
-        CurrentPage = _back.Pop();
+        CurrentPage = UpToDate(_back.Pop());
         OnPageChanged();
     }
 
@@ -872,8 +976,31 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_forward.Count == 0) return;
         if (CurrentPage != null) _back.Push(CurrentPage);
-        CurrentPage = _forward.Pop();
+        CurrentPage = UpToDate(_forward.Pop());
         OnPageChanged();
+    }
+
+    private SongListPage? _renewing;
+    private PageBase? _renewed;
+
+    /// <summary>Si se vuelve a una página de antes de un reescaneo, la misma hecha con las canciones que hay ahora.</summary>
+    private PageBase UpToDate(PageBase page)
+    {
+        if (page is not SongListPage { MadeWith: { } songs } old || ReferenceEquals(songs, Library.Songs)) return page;
+        _renewing = old;
+        try
+        {
+            RebuildPage(old);
+            var now = _renewed ?? page;
+            (now as SongListPage)?.EnsureBuilt();
+            now.MadeWith = Library.Songs;
+            return now;
+        }
+        finally
+        {
+            _renewing = null;
+            _renewed = null;
+        }
     }
 
     public void GoHome()
@@ -988,7 +1115,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var img = await SongCoverAsync(song, size, allowDownload, priority);
             if (img == null) continue;
-            var print = Fingerprint(img);
+            var print = await Task.Run(() => Fingerprint(img));
             if (prints.Any(p => SameArt(p, print))) continue; // dos ediciones con la misma carátula cuentan como una
             imgs.Add(img);
             prints.Add(print);
@@ -998,7 +1125,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             0 => null,
             1 => imgs[0],
-            _ => Mosaic(imgs, size),
+            _ => await RenderThread.Run(() => Mosaic(imgs, size)),
         };
     }
 
@@ -1015,7 +1142,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (replace) ReplacePage(page); else Navigate(page);
     }
 
-    public void OpenHistory()
+    public void OpenHistory(bool replace = false)
     {
         var entries = UserData.History.Take(500).Select(h => (song: Library.Find(h.P), h.At)).Where(x => x.song != null).ToList();
         var page = new SongListPage("history", ListKind.History, entries.Select(x => x.song!).ToList(), entries.Select(x => (string?)RelativeTime(x.At)).ToList())
@@ -1027,10 +1154,10 @@ public sealed partial class MainViewModel : ObservableObject
             ExtraHeader = "Escuchada",
             BaseProperties = { new PropertyItem("", "Tipo", "Historial") },
         };
-        Navigate(page);
+        if (replace) ReplacePage(page); else Navigate(page);
     }
 
-    public void OpenRecent()
+    public void OpenRecent(bool replace = false)
     {
         var songs = Library.Songs.OrderByDescending(s => s.CreatedTicks).Take(300).ToList();
         var page = new SongListPage("recent", ListKind.Recent, songs,
@@ -1043,14 +1170,14 @@ public sealed partial class MainViewModel : ObservableObject
             ExtraHeader = "Añadida",
             BaseProperties = { new PropertyItem("", "Tipo", "Colección") },
         };
-        Navigate(page);
+        if (replace) ReplacePage(page); else Navigate(page);
     }
 
     /// <summary>
     /// Un artista: su discografía de la más antigua a la más nueva (por el año de las etiquetas; los discos sin año, al
     /// final), cada disco en su orden de discos y pistas. En la cabecera, sus años y sus géneros principales.
     /// </summary>
-    public void OpenArtist(string name)
+    public void OpenArtist(string name, bool replace = false)
     {
         var own = Library.SongsByArtist(name);
         var mine = new HashSet<Song>(own);
@@ -1088,7 +1215,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (years.Count > 0)
             page.BaseProperties.Add(new PropertyItem("\uE787", "Años", years.Min() == years.Max() ? years.Min().ToString() : $"{years.Min()} – {years.Max()}"));
         if (genres.Count > 0) page.BaseProperties.Add(new PropertyItem("\uE8D6", "Géneros", string.Join(", ", genres)));
-        Navigate(page);
+        if (replace) ReplacePage(page); else Navigate(page);
         _ = LoadPageCoverAsync(page, null, songs.FirstOrDefault());
     }
 
@@ -1155,7 +1282,7 @@ public sealed partial class MainViewModel : ObservableObject
         .SelectMany(g => Library.GetAlbum(g.Key) is { } a ? a.Songs.Where(s => string.Equals(s.Genre, name, StringComparison.OrdinalIgnoreCase)) : g)
         .ToList();
 
-    public void OpenGenre(string name)
+    public void OpenGenre(string name, bool replace = false)
     {
         if (IsLoading) return;
         var songs = GenreSongs(name);
@@ -1173,7 +1300,7 @@ public sealed partial class MainViewModel : ObservableObject
                 new PropertyItem("", "Álbumes", songs.Select(LibraryService.AlbumKey).Distinct(StringComparer.OrdinalIgnoreCase).Count().ToString()),
             },
         };
-        Navigate(page);
+        if (replace) ReplacePage(page); else Navigate(page);
         _ = LoadPageCoverAsync(page, null, songs.FirstOrDefault());
     }
 
@@ -1250,7 +1377,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             case CardKind.Folder: OpenFolder(card.Key); break;
             case CardKind.AllMusic: OpenFolder(LibraryService.AllKey); break;
-            case CardKind.Album: OpenAlbum(card.Key); break;
+            case CardKind.Album: OpenAlbum(AlbumKeyOf(card)); break;
             case CardKind.Artist: OpenArtist(card.Key); break;
             case CardKind.Genre: OpenGenre(card.Key); break;
             case CardKind.Favorites: OpenFavorites(); break;
@@ -1265,10 +1392,17 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// El álbum de una tarjeta. Su clave lleva el nombre, que cambia al leer las etiquetas (antes es el de la carpeta): una
+    /// tarjeta de antes no encontraba su álbum y no hacía nada al pulsarla.
+    /// </summary>
+    private string AlbumKeyOf(CardVm card) =>
+        Library.GetAlbum(card.Key) == null && card.Song != null ? LibraryService.AlbumKey(card.Song) : card.Key;
+
     public void OpenRank(RankItem item)
     {
         if (item.Song != null) OpenAlbum(LibraryService.AlbumKey(item.Song));
-        else if (item.Key != null && Directory.Exists(item.Key)) OpenFolder(item.Key);
+        else if (item.Key != null && Library.HasFolder(item.Key)) OpenFolder(item.Key);
         else if (item.Key != null) OpenArtist(item.Key);
     }
 
@@ -1304,7 +1438,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var img = await Covers.GetFolderCoverAsync(child, Library.SongsUnder(child), size, allowDownload, priority);
             if (img == null) continue;
-            var print = Fingerprint(img);
+            var print = await Task.Run(() => Fingerprint(img));
             if (prints.Any(p => SameArt(p, print))) continue; // Disc 1 y Disc 2 con la misma carátula cuentan como una
             imgs.Add(img);
             prints.Add(print);
@@ -1314,7 +1448,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             0 => await Covers.GetFolderCoverAsync(path, Library.SongsUnder(path), size, allowDownload, priority),
             1 => imgs[0],
-            _ => Mosaic(imgs, size),
+            _ => await RenderThread.Run(() => Mosaic(imgs, size)),
         };
     }
 
@@ -1336,7 +1470,7 @@ public sealed partial class MainViewModel : ObservableObject
         // de carpetas en línea nunca se leen aquí (sería bajarlas de la nube solo para esto: ya las leerá la lectura de etiquetas)
         var folderName = Path.GetFileName(dir);
         var albums = await Task.Run(() => local.Select(s => s.MetadataLoaded || OnlineLibrary.IsOnline(s.Path) ? s.Album
-            : _fileAlbums.GetOrAdd(s.Path, p => MetadataReader.Read(p).B is { } b && !string.IsNullOrWhiteSpace(b) ? b : folderName)).ToList());
+            : _fileAlbums.GetOrAdd(s.Path, p => MetadataReader.Read(p)?.B is { } b && !string.IsNullOrWhiteSpace(b) ? b : folderName)).ToList());
         var reps = local.Select((s, i) => (s, album: albums[i].Trim().ToLowerInvariant()))
             .GroupBy(x => x.album).Select(g => g.First().s).Take(12).ToList();
         if (reps.Count < 2) return null;
@@ -1347,13 +1481,13 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var img = await Covers.GetEmbeddedCoverAsync(song, size, priority);
             if (img == null) continue;
-            var print = Fingerprint(img);
+            var print = await Task.Run(() => Fingerprint(img));
             if (prints.Any(p => SameArt(p, print))) continue;
             imgs.Add(img);
             prints.Add(print);
             if (imgs.Count == 4) break;
         }
-        return imgs.Count < 2 ? null : Mosaic(imgs, size);
+        return imgs.Count < 2 ? null : await RenderThread.Run(() => Mosaic(imgs, size));
     }
 
     /// <summary>Huella de 8×8 en grises para reconocer carátulas repetidas aunque vengan de archivos distintos.</summary>
@@ -1465,6 +1599,22 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     private Task<BitmapSource?> SongCoverAsync(Song song, int size, bool allowDownload = true, bool priority = false) =>
         Covers.GetSongCoverAsync(song, Library.SongsIn(song.Directory), size, allowDownload, priority);
+
+    /// <summary>
+    /// Con la ventana sin ver: suelta las portadas de lo que no está en pantalla (las otras páginas del historial y lo que
+    /// quedó fuera al desplazarse). Cada una se vuelve a pedir al aparecer, como la primera vez.
+    /// </summary>
+    public void ReleaseCovers(HashSet<object> onScreen)
+    {
+        foreach (var page in _back.Concat(_forward).Append(CurrentPage))
+            foreach (var item in page?.Covered ?? Array.Empty<IHasCover>())
+            {
+                if (item.Cover == null || onScreen.Contains(item)) continue;
+                item.CoverRequested = false;
+                item.Cover = null;
+            }
+        Covers.Rest();
+    }
 
     public async void EnsureCover(CardVm card)
     {
@@ -1595,8 +1745,18 @@ public sealed partial class MainViewModel : ObservableObject
     // Búsqueda
     // ======================================================================
 
-    private void RunSearch(SearchPage page)
+    private int _searchNumber;
+
+    /// <summary>Lo encontrado, de más a menos parecido, aún sin tarjetas.</summary>
+    private sealed record SearchFound(List<Song> Songs, List<ArtistInfo> Artists, List<AlbumInfo> Albums, List<FolderNode> Folders, List<Playlist> Playlists);
+
+    /// <summary>
+    /// Busca en otro hilo (la interfaz sigue atendiendo lo que escribes) y, si mientras tanto se ha escrito algo más, lo
+    /// encontrado se descarta.
+    /// </summary>
+    private async void RunSearch(SearchPage page)
     {
+        int number = ++_searchNumber;
         var q = page.Query.Trim();
         if (q.Length == 0)
         {
@@ -1604,41 +1764,53 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
         // perdona acentos, signos y erratas, y ordena por lo bien que encaja (ver SearchQuery)
-        var query = new SearchQuery(q);
-        static List<T> Ranked<T>(IEnumerable<T> items, Func<T, double> score) =>
-            items.Select((x, i) => (x, i, s: score(x))).Where(t => t.s > 0)
-                .OrderByDescending(t => t.s).ThenBy(t => t.i).Select(t => t.x).ToList();
-
-        var songs = Ranked(Library.Songs, s =>
-        {
-            var f = Folded(s);
-            return query.ScoreFolded((f[0], 3), (f[1], 2), (f[2], 1.5), (f[3], 1), (f[4], 0.8));
-        });
+        var folderNodes = Folders.SelectMany(r => r.Descendants()).ToList();
+        var playlists = Playlists.ToList();
+        var found = await Task.Run(() => Search(new SearchQuery(q), folderNodes, playlists, number));
+        if (found == null || number != _searchNumber) return;
+        var songs = found.Songs;
         var rows = songs.Take(30).Select((s, i) => new SongRow(s, i, null)).ToList();
-        var artists = Ranked(Library.GetArtists(), a => query.Score((a.Name, 1))).Take(10)
+        var artists = found.Artists
             .Select(a => new CardVm(CardKind.Artist, a.Name, a.Name, $"{a.Songs.Count} canciones", "") { Song = a.Songs[0] }).ToList();
-        var albums = Ranked(Library.GetAlbums(), a => query.Score((a.Name, 2), (a.Artist, 1))).Take(10).Select(AlbumCard).ToList();
-        var folders = Ranked(Folders.SelectMany(r => r.Descendants()), n => query.Score((n.Name, 1))).Take(12)
-            .Select(n => FolderCard(n.Path)).ToList();
-        var pls = Ranked(Playlists, p => query.Score((p.Name, 1))).Select(PlaylistCard).ToList();
+        var albums = found.Albums.Select(AlbumCard).ToList();
+        var folders = found.Folders.Select(n => FolderCard(n.Path)).ToList();
+        var pls = found.Playlists.Select(PlaylistCard).ToList();
         _searchResults = songs;
         page.SetResults(rows, songs.Count, artists, albums, folders, pls);
     }
 
+    /// <summary>null si entretanto se ha pedido otra búsqueda (<paramref name="number"/> ya no es la última).</summary>
+    private SearchFound? Search(SearchQuery query, List<FolderNode> folders, List<Playlist> playlists, int number)
+    {
+        List<T>? Ranked<T>(List<T> items, Func<T, double> score)
+        {
+            var hits = new List<(T Item, int Index, double Score)>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if ((i & 1023) == 0 && number != Volatile.Read(ref _searchNumber)) return null;
+                if (score(items[i]) is > 0 and var s) hits.Add((items[i], i, s));
+            }
+            hits.Sort((a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.Index.CompareTo(b.Index));
+            return hits.ConvertAll(h => h.Item);
+        }
+
+        var songs = Ranked(Library.Songs, s =>
+        {
+            var f = s.SearchTexts;
+            return query.ScoreFolded((f[0], 3), (f[1], 2), (f[2], 1.5), (f[3], 1), (f[4], 0.8));
+        });
+        if (songs == null) return null;
+        var artists = Ranked(Library.GetArtists(), a => query.Score((a.Name, 1)));
+        var albums = Ranked(Library.GetAlbums(), a => query.Score((a.Name, 2), (a.Artist, 1)));
+        var nodes = Ranked(folders, n => query.Score((n.Name, 1)));
+        var lists = Ranked(playlists, p => query.Score((p.Name, 1)));
+        if (artists == null || albums == null || nodes == null || lists == null) return null;
+        return new SearchFound(songs, artists.Take(10).ToList(), albums.Take(10).ToList(), nodes.Take(12).ToList(), lists);
+    }
+
     private List<Song> _searchResults = new();
 
-    // título, artista, álbum, género y ruta de cada canción ya sin acentos ni signos (se rehace si cambian sus etiquetas)
-    private sealed record FoldedSong(string Key, string[] Folded);
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Song, FoldedSong> _searchFold = new();
 
-    private string[] Folded(Song s)
-    {
-        var key = string.Concat(s.Title, "\u0001", s.Artist, "\u0001", s.Album, "\u0001", s.Genre);
-        if (_searchFold.TryGetValue(s, out var c) && c.Key == key) return c.Folded;
-        var folded = new[] { SearchQuery.Fold(s.Title), SearchQuery.Fold(s.Artist), SearchQuery.Fold(s.Album), SearchQuery.Fold(s.Genre), SearchQuery.Fold(s.RelativePath) };
-        _searchFold.AddOrUpdate(s, new FoldedSong(key, folded));
-        return folded;
-    }
 
     public void OpenAllSearchSongs(SearchPage page)
     {
@@ -1679,7 +1851,11 @@ public sealed partial class MainViewModel : ObservableObject
             Player.TogglePlayPause();
             return;
         }
-        Player.PlayContext(page.Id, page.Title, page.Visible, row.Index);
+        // la fila puede ser de la lista de antes (se acaba de escribir en el filtro o de cambiar el orden): se busca su canción
+        var list = page.Visible;
+        int index = row.Index < list.Count && list[row.Index] == row.Song ? row.Index : list.IndexOf(row.Song);
+        if (index < 0) (list, index) = (new List<Song> { row.Song }, 0);
+        Player.PlayContext(page.Id, page.Title, list, index);
     }
 
     public void PlaySearchRow(SearchPage page, SongRow row)
@@ -1703,7 +1879,7 @@ public sealed partial class MainViewModel : ObservableObject
         var id = card.Kind switch
         {
             CardKind.Folder or CardKind.AllMusic => "folder:" + card.Key,
-            CardKind.Album => "album:" + card.Key,
+            CardKind.Album => "album:" + AlbumKeyOf(card),
             CardKind.Artist => "artist:" + card.Key,
             CardKind.Genre => "genre:" + card.Key,
             CardKind.Playlist => "playlist:" + card.Key,

@@ -32,10 +32,17 @@ public sealed class CoverService
     private readonly SemaphoreSlim _onlineGate = new(4);
 
     private SemaphoreSlim GateFor(string path) => OnlineLibrary.IsOnline(path) ? _onlineGate : _gate;
-    // las portadas grandes (cabeceras, reproductor: ~1,6 MB cada una) no se guardan todas para siempre:
-    // solo las más recientes; si se vuelve a pedir una más antigua, se decodifica otra vez del mismo archivo
+    // las portadas grandes (cabeceras, reproductor: ~1,6 MB cada una) y las miniaturas (~0,35 MB) no se guardan todas para
+    // siempre: solo las más recientes de cada tipo; si se vuelve a pedir una más antigua, se decodifica otra vez del mismo
+    // archivo (o se aprovecha la que siga a la vista en alguna página)
     private const int LargeSize = 500, MaxLarge = 80;
+    private const long MaxSmallBytes = 160L << 20;
     private readonly ConcurrentQueue<string> _largeKeys = new();
+    private readonly ConcurrentQueue<(string Key, long Bytes)> _smallKeys = new();
+    private long _smallBytes;
+    private readonly ConcurrentDictionary<string, WeakReference<BitmapSource>> _dropped = new(StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsImage(string extension) => ImageExt.ContainsKey(extension);
 
     /// <summary>Carátulas elegidas por el usuario: carpeta → imagen (en %LocalAppData%\Echoplex\covers). Mandan sobre todo lo demás.</summary>
     private Dictionary<string, string> _custom = new(StringComparer.OrdinalIgnoreCase);
@@ -58,16 +65,78 @@ public sealed class CoverService
     {
         _dirImages.Clear();
         _images.Clear();
+        _dropped.Clear();
         _largeKeys.Clear();
+        _smallKeys.Clear();
+        Interlocked.Exchange(ref _smallBytes, 0);
+    }
+
+    /// <summary>
+    /// Olvida lo que se sabe de una carpeta y de las de encima (su portada puede salir de esta), porque ha cambiado una imagen o una canción.
+    /// </summary>
+    public void Forget(string dir)
+    {
+        var up = new List<string>();
+        for (var d = dir; !string.IsNullOrEmpty(d); d = Path.GetDirectoryName(d))
+        {
+            up.Add("folder:" + d + "|");
+            _dirImages.TryRemove(d, out _);
+        }
+        var files = "file:" + LibraryService.WithSeparator(dir);
+        var inside = "embedded:" + LibraryService.WithSeparator(dir);
+        bool Mine(string key) => key.StartsWith(files, StringComparison.OrdinalIgnoreCase) || key.StartsWith(inside, StringComparison.OrdinalIgnoreCase) || up.Any(u => key.StartsWith(u, StringComparison.OrdinalIgnoreCase));
+        foreach (var key in _images.Keys.Where(Mine)) _images.TryRemove(key, out _);
+        foreach (var key in _dropped.Keys.Where(Mine)) _dropped.TryRemove(key, out _);
+    }
+
+    /// <summary>
+    /// Suelta las portadas guardadas (con la ventana sin ver): las que estén puestas en alguna página se siguen aprovechando;
+    /// las demás se vuelven a decodificar de su archivo si hacen falta. Lo averiguado de cada carpeta se conserva.
+    /// </summary>
+    public void Rest()
+    {
+        foreach (var (key, weak) in _dropped)
+            if (!weak.TryGetTarget(out _)) _dropped.TryRemove(key, out _);
+        foreach (var (key, img) in _images)
+            if (img != null) Drop(key);
+        _largeKeys.Clear();
+        _smallKeys.Clear();
+        Interlocked.Exchange(ref _smallBytes, 0);
     }
 
     private void Remember(string key, BitmapSource? img, int size)
     {
         bool isNew = !_images.ContainsKey(key);
         _images[key] = img;
-        if (size < LargeSize || img == null || !isNew) return;
-        _largeKeys.Enqueue(key);
-        while (_largeKeys.Count > MaxLarge && _largeKeys.TryDequeue(out var oldest)) _images.TryRemove(oldest, out _);
+        if (img == null || !isNew) return;
+        if (size >= LargeSize)
+        {
+            _largeKeys.Enqueue(key);
+            while (_largeKeys.Count > MaxLarge && _largeKeys.TryDequeue(out var oldest)) Drop(oldest);
+            return;
+        }
+        long bytes = 4L * img.PixelWidth * img.PixelHeight;
+        _smallKeys.Enqueue((key, bytes));
+        Interlocked.Add(ref _smallBytes, bytes);
+        while (Interlocked.Read(ref _smallBytes) > MaxSmallBytes && _smallKeys.TryDequeue(out var oldest))
+        {
+            Interlocked.Add(ref _smallBytes, -oldest.Bytes);
+            Drop(oldest.Key);
+        }
+    }
+
+    private void Drop(string key)
+    {
+        if (_images.TryRemove(key, out var img) && img != null) _dropped[key] = new WeakReference<BitmapSource>(img);
+    }
+
+    /// <summary>La guardada con esa clave (también una ya soltada que siga a la vista en alguna página).</summary>
+    private bool Recall(string key, int size, out BitmapSource? img)
+    {
+        if (_images.TryGetValue(key, out img)) return true;
+        if (!_dropped.TryRemove(key, out var weak) || !weak.TryGetTarget(out img)) return false;
+        Remember(key, img, size);
+        return true;
     }
 
     /// <summary>
@@ -259,7 +328,7 @@ public sealed class CoverService
     private BitmapSource? FolderCover(string dir, IEnumerable<Song> songs, int size, bool allowDownload, bool recurse)
     {
         var key = $"folder:{dir}|{size}|{recurse}";
-        if (_images.TryGetValue(key, out var cached) && cached != null) return cached;
+        if (Recall(key, size, out var cached) && cached != null) return cached;
 
         // 0. la carátula que eligió el usuario para esta carpeta
         if (CustomFor(dir) is { } custom && LoadFile(custom, size) is { } chosen)
@@ -305,7 +374,7 @@ public sealed class CoverService
     private BitmapSource? EmbeddedCover(Song song, int size)
     {
         var key = $"embedded:{song.Path}|{size}"; // por canción: en una carpeta de sueltas cada una trae la suya
-        if (_images.TryGetValue(key, out var cached)) return cached;
+        if (Recall(key, size, out var cached)) return cached;
         // en línea: la guardada en el disco si ya se bajó una vez (si no, se baja y se guarda)
         var bytes = OnlineLibrary.IsOnline(song.Path) ? OnlineLibrary.CoverBytes(song.Path, embedded: true) : MetadataReader.ReadPicture(song.Path);
         var img = bytes != null ? Decode(new MemoryStream(bytes), size) : null;
@@ -316,12 +385,16 @@ public sealed class CoverService
     private BitmapSource? LoadFile(string path, int size)
     {
         var key = $"file:{path}|{size}";
-        if (_images.TryGetValue(key, out var cached)) return cached;
+        if (Recall(key, size, out var cached)) return cached;
         BitmapSource? img = null;
         try
         {
             var bytes = OnlineLibrary.IsOnline(path) ? OnlineLibrary.CoverBytes(path, embedded: false) : File.ReadAllBytes(path);
             if (bytes != null) img = Decode(new MemoryStream(bytes), size);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null; // cogida por otro programa o a medio copiar: no se da por mala, se prueba otra vez la próxima
         }
         catch
         {

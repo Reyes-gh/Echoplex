@@ -28,6 +28,7 @@ internal sealed partial class OnlineCovers
     private readonly SemaphoreSlim _gate = new(1, 1);
     private Dictionary<string, Entry>? _cache;
     private DateTime _lastRequest;
+    private bool _failed; // en esta búsqueda (van de una en una) algún servicio no contestó bien
 
     public OnlineCovers(string dataDirectory) => _file = Path.Combine(dataDirectory, "discord-covers-online.json");
 
@@ -75,6 +76,7 @@ internal sealed partial class OnlineCovers
                     return meanwhile.Url;
 
             string? url = null, source = null;
+            _failed = false;
             if (s_fakeLookup is { } fake)
             {
                 url = fake(artist, album, title);
@@ -97,6 +99,11 @@ internal sealed partial class OnlineCovers
             }
 
             var what = album.Length > 0 ? $"«{album}» de {artist}" : $"«{title}» de {artist}";
+            if (url == null && _failed)
+            {
+                Log?.Invoke($"No se pudo consultar la carátula de {what}: se probará otra vez");
+                return null; // límite o error del servidor: no es un «no la hay»
+            }
             Log?.Invoke(url != null ? $"Carátula de {what} encontrada en {source}" : $"No se encontró en internet la carátula de {what}");
             Remember(key, new Entry { Artist = artist, Album = album.Length > 0 ? album : title, Url = url, Source = url != null ? source : null, Checked = DateTime.UtcNow });
             return url;
@@ -165,8 +172,15 @@ internal sealed partial class OnlineCovers
         if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
         _lastRequest = DateTime.UtcNow;
         using var response = await Http.GetAsync(url, ct);
-        if (!response.IsSuccessStatusCode) return null;
-        return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        if (response.IsSuccessStatusCode)
+        {
+            var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            // Deezer manda sus límites como 200 con «error»
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && !doc.RootElement.TryGetProperty("error", out _)) return doc;
+            doc.Dispose();
+        }
+        _failed = true;
+        return null;
     }
 
     // ---------- coincidencias ----------

@@ -22,6 +22,7 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _errorTimer;
     private readonly DispatcherTimer _deviceTimer;
+    private readonly DispatcherTimer _skipTimer;
     private readonly Stopwatch _tickClock = Stopwatch.StartNew();
     private readonly Random _rng = new();
     private readonly List<Song> _userQueue = new();
@@ -38,6 +39,10 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
     private bool _loading;
     /// <summary>Si la carga en curso debe empezar a sonar al terminar (play/pausa durante la carga).</summary>
     private bool _autoplayPending;
+    /// <summary>Salto pedido durante la carga en curso: se hace al terminar.</summary>
+    private double? _seekPending;
+    /// <summary>La carga que falló y espera a pasar a la siguiente (si entretanto se elige otra, no se pasa).</summary>
+    private int _skipVersion;
     /// <summary>Canción preparada en la salida para enlazar sin pausa, o null.</summary>
     private Song? _gaplessNext;
     /// <summary>Segundos antes del final en los que se abre la siguiente (margen para OneDrive o discos lentos).</summary>
@@ -85,6 +90,12 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
         _deviceTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(600), DispatcherPriority.Normal,
             (s, e) => { ((DispatcherTimer)s!).Stop(); FollowDefaultDevice(); }, ui);
         _deviceTimer.Stop();
+        _skipTimer = new DispatcherTimer(TimeSpan.FromSeconds(1.2), DispatcherPriority.Normal, (s, e) =>
+        {
+            ((DispatcherTimer)s!).Stop();
+            if (_skipVersion == _loadVersion) Advance(true);
+        }, ui);
+        _skipTimer.Stop();
     }
 
     /// <summary>Bytes de la portada para los controles multimedia de Windows.</summary>
@@ -219,6 +230,7 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
     public void Pause()
     {
         if (_loading) _autoplayPending = false;
+        _skipTimer.Stop();
         _out.Pause();
     }
 
@@ -256,6 +268,11 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
     public void Seek(double seconds)
     {
         if (_needsLoad) return;
+        if (_loading)
+        {
+            _seekPending = Position = Math.Max(0, seconds);
+            return;
+        }
         _out.Seek(TimeSpan.FromSeconds(Math.Max(0, seconds)));
         Position = seconds;
     }
@@ -333,7 +350,9 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
             _ = LoadAsync(song, true);
             return;
         }
-        for (int i = _pos + 1; i < _order.Count; i++)
+        // en el orden en que se enseñan: lo que queda y, con «repetir todo», también lo de antes
+        int before = Repeat == RepeatMode.All ? Math.Max(0, _pos) : 0;
+        foreach (int i in Enumerable.Range(_pos + 1, _order.Count - _pos - 1).Concat(Enumerable.Range(0, before)))
         {
             if (_context[_order[i]] != song) continue;
             _pos = i;
@@ -372,6 +391,9 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
 
     // ---------- internos ----------
 
+    /// <summary>¿Tiene que sonar? También mientras carga o se abre el dispositivo, que aún no suena.</summary>
+    public bool WantsToPlay => _loading ? _autoplayPending : _out.PlayRequested;
+
     /// <summary>Vuelve a abrir la canción actual por la salida correspondiente, en el mismo punto.</summary>
     private void Reroute()
     {
@@ -381,14 +403,14 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
             OutputInfo = ExclusiveMode ? "Bit a bit (se aplicará al reproducir)" : "Salida normal de Windows";
             return;
         }
-        _ = LoadAsync(Current, IsPlaying, Position);
+        _ = LoadAsync(Current, WantsToPlay, Position);
     }
 
     /// <summary>En modo normal, sigue a la salida predeterminada de Windows (p. ej. al conectar los cascos).</summary>
     private void FollowDefaultDevice()
     {
         if (Current == null || _needsLoad || _out.IsExclusive) return;
-        _ = LoadAsync(Current, IsPlaying, Position);
+        _ = LoadAsync(Current, WantsToPlay, Position);
     }
 
     private void NotifyOnce(string text)
@@ -506,7 +528,7 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
     /// <summary>La normalización cambió (modo, o se acaba de medir): la que suena pasa a la nueva en unos milisegundos.</summary>
     public void RefreshGain()
     {
-        if (Current != null && _out.IsLoaded && !_out.IsExclusive) _out.SetGain(GainFor?.Invoke(Current) ?? 0);
+        if (Current != null && _out.IsLoaded && !_out.IsExclusive) _out.SetGain(GainFor?.Invoke(Current) ?? 0, Current.Path);
         // la siguiente ya preparada se vuelve a preparar con la suya
         if (_gaplessNext != null)
         {
@@ -554,6 +576,8 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
         _loading = true;
         _autoplayPending = autoplay;
         _needsLoad = false;
+        _seekPending = null;
+        _skipTimer.Stop();
         _gaplessNext = null; // la carga cierra también la pista preparada
         _listenedThisLoad = 0;
         _countedThisLoad = false;
@@ -588,7 +612,8 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
             if (failure != null)
             {
                 _loading = false;
-                OnFailed(failure);
+                // sin salida de audio, la siguiente fallaría igual; y si no iba a sonar, no se arranca otra
+                OnFailed(failure, skip: _autoplayPending && failure != AudioOutput.NoDevice);
                 return;
             }
             if (!wantExclusive) OutputInfo = $"Salida normal · {_out.FormatText} · {_out.DeviceName}";
@@ -606,9 +631,10 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
             song.Duration ??= _out.Duration;
         }
         _out.SetVolume(Volume, IsMuted);
-        if (resumeAt is > 0) _out.Seek(TimeSpan.FromSeconds(resumeAt.Value));
-        SongOpened?.Invoke(song);
+        if ((_seekPending ?? resumeAt) is > 0 and var at) _out.Seek(TimeSpan.FromSeconds(at));
         _loading = false;
+        SongOpened?.Invoke(song);
+        if (ver != _loadVersion) return;
         bool fromCloud = OnlineLibrary.IsOnline(song.Path);
         if (fromCloud) OnlineLog.Write($"▶ {Path.GetFileName(song.Path)}: lista para sonar a los {_loadClock.ElapsedMilliseconds} ms ({_out.FormatText})");
         if (_autoplayPending)
@@ -626,13 +652,14 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
     /// <summary>Empieza a sonar; si el dispositivo exclusivo está ocupado, sigue en modo normal.</summary>
     private async Task PlayOutputAsync()
     {
+        int ver = _loadVersion;
         try
         {
             await _out.PlayAsync();
         }
         catch (Exception ex)
         {
-            if (Current == null) return;
+            if (Current == null || ver != _loadVersion) return;
             if (_out.IsExclusive)
             {
                 var pos = Position;
@@ -643,7 +670,7 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
             }
             else
             {
-                OnFailed(ex.Message);
+                OnFailed(ex.Message, skip: AudioOutput.IsSongProblem(ex));
             }
         }
     }
@@ -669,7 +696,7 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
     {
         double delta = _tickClock.Elapsed.TotalSeconds;
         _tickClock.Restart();
-        if (Current == null || _needsLoad || !_out.IsLoaded) return;
+        if (Current == null || _loading || _needsLoad || !_out.IsLoaded) return; // cargando, lo abierto aún es lo anterior
 
         Position = _out.Position.TotalSeconds;
         if (_out.Duration > TimeSpan.Zero) Duration = _out.Duration.TotalSeconds;
@@ -711,17 +738,8 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
         var next = PeekNextAuto();
         if (next == null || next == _gaplessNext) return;
         _gaplessNext = next; // aunque no se pueda (otro formato), no se reintenta en cada tic
-        int ver = _loadVersion;
-        _ = Task.Run(async () =>
-        {
-            bool ok;
-            try { ok = await _out.PrepareNextAsync(next.Path, next, GainFor?.Invoke(next) ?? 0, CrossfadeWith(next)); } catch { ok = false; }
-            // si mientras se abría cambió la canción o la siguiente, se descarta
-            _ = _ui.BeginInvoke(() =>
-            {
-                if (ok && (ver != _loadVersion || _gaplessNext != next)) _out.CancelNext();
-            });
-        });
+        // si mientras se abre cambia la canción o la siguiente, la salida descarta esta ella sola
+        _ = _out.PrepareNextAsync(next.Path, next, GainFor?.Invoke(next) ?? 0, CrossfadeWith(next));
     }
 
     /// <summary>Si la siguiente ya no es la preparada (cola, aleatorio, repetición, parar al acabar…), se descarta.</summary>
@@ -778,19 +796,18 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
         Advance(true);
     }
 
-    private void OnFailed(string message)
+    /// <param name="skip">Pasar a la siguiente en un momento (el problema es de esta canción).</param>
+    private void OnFailed(string message, bool skip)
     {
         IsBuffering = false;
         Log($"{Current?.Path}: {message}");
         Error = $"No se pudo reproducir «{Current?.Title}»";
         _errorTimer.Stop();
         _errorTimer.Start();
-        if (++_failures < 5)
-        {
-            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
-            t.Tick += (s, e) => { t.Stop(); Advance(true); };
-            t.Start();
-        }
+        if (!skip || ++_failures >= 5) return;
+        _skipVersion = _loadVersion;
+        _skipTimer.Stop();
+        _skipTimer.Start();
     }
 
     private void UpdateUpNext()
@@ -856,6 +873,8 @@ public sealed partial class PlayerService : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _deviceTimer.Stop();
+        _skipTimer.Stop();
         _smtc.Dispose();
         _out.Dispose();
     }

@@ -36,6 +36,7 @@ public sealed class Scrobbler : IDisposable
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
     private readonly object _lock = new();
+    private readonly object _saveLock = new(); // un guardado cada vez: comparten el .tmp
     private readonly Pending _pending;
     private readonly SemaphoreSlim _wake = new(0);
     private readonly CancellationTokenSource _cts = new();
@@ -252,6 +253,11 @@ public sealed class Scrobbler : IDisposable
             if (l.TrackNumber > 0) p[$"trackNumber[{i}]"] = l.TrackNumber.ToString();
         }
         var (status, json) = await LastFmCallAsync(p, LastFmSecret!, post: true);
+        return LastFmResult(status, json);
+    }
+
+    private static (Sent, string?) LastFmResult(HttpStatusCode status, JsonNode? json)
+    {
         int code = json?["error"]?.GetValue<int>() ?? 0;
         string? message = json?["message"]?.GetValue<string>();
         if (code == 0 && status == HttpStatusCode.OK) return (Sent.Ok, null);
@@ -260,7 +266,7 @@ public sealed class Scrobbler : IDisposable
             9 or 4 or 10 or 14 or 26 => (Sent.AuthLost, "Last.fm ya no acepta la conexión: vuelve a conectar."),
             11 or 16 or 29 or 8 => (Sent.Retry, "Last.fm no responde ahora mismo"),
             > 0 => (Sent.Rejected, message),
-            _ => ((int)status >= 500 ? Sent.Retry : Sent.Rejected, $"Last.fm: error {(int)status}"),
+            _ => ((int)status is 403 or 429 or >= 500 ? Sent.Retry : Sent.Rejected, $"Last.fm: error {(int)status}"),
         };
     }
 
@@ -423,12 +429,15 @@ public sealed class Scrobbler : IDisposable
     {
         try
         {
-            string text;
-            lock (_lock) text = JsonSerializer.Serialize(_pending, Json);
-            Directory.CreateDirectory(SettingsStore.DataDirectory);
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, text);
-            File.Move(tmp, FilePath, overwrite: true);
+            lock (_saveLock)
+            {
+                string text;
+                lock (_lock) text = JsonSerializer.Serialize(_pending, Json);
+                Directory.CreateDirectory(SettingsStore.DataDirectory);
+                var tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, text);
+                File.Move(tmp, FilePath, overwrite: true);
+            }
         }
         catch
         {

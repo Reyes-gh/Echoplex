@@ -80,13 +80,15 @@ public sealed partial class LibraryService
 
     /// <summary>Resultado de <see cref="Load"/>.</summary>
     /// <param name="Changed">Hay canciones o carpetas nuevas, quitadas o cambiadas: el índice es otro (canciones nuevas incluidas).</param>
-    /// <param name="Cloud">Sin cambios: canciones de antes que pasaron a estar solo en la nube (true) o en el dispositivo (false).</param>
+    /// <param name="Cloud">Canciones de antes que pasaron a estar solo en la nube (true) o en el dispositivo (false).</param>
     public sealed record LoadResult(bool Changed, IReadOnlyList<(Song Song, bool IsCloud)> Cloud);
 
     /// <summary>
     /// Recorre las carpetas de música (o una lista nueva, si se indica) y sustituye el índice de golpe al terminar,
     /// así la interfaz nunca ve datos a medias durante un reescaneo. Las carpetas que no existen se saltan.
-    /// Si no cambió nada (mismas carpetas y mismos archivos, con el mismo tamaño y fecha), el índice se queda como estaba.
+    /// Si no cambió nada (mismas carpetas y mismos archivos, con el mismo tamaño y fecha), el índice se queda como estaba. Y si
+    /// cambió algo, las canciones que siguen igual son las mismas de antes (el mismo objeto): las páginas abiertas, la cola y
+    /// el historial de Atrás siguen sabiendo cuál suena.
     /// </summary>
     public LoadResult Load(MetadataCache cache, IEnumerable<string>? newRoots = null)
     {
@@ -102,6 +104,41 @@ public sealed partial class LibraryService
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var children = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var present = new List<string>();
+        var under = new Dictionary<string, List<Song>>(StringComparer.OrdinalIgnoreCase);
+        var known = _byPath;
+        var cloud = new List<(Song, bool)>();
+        var reading = new System.Diagnostics.Stopwatch();
+        // la de antes si es el mismo archivo (o una nueva); lo de la nube se cambia después, en el hilo de la interfaz
+        Song SongFor(string root, string path, long length, long modified, long created, bool isCloud)
+        {
+            var relative = Relative(root, path);
+            if (known.TryGetValue(path, out var same) && same.Length == length && same.LastWriteTicks == modified
+                && string.Equals(same.Path, path, StringComparison.Ordinal) && string.Equals(same.RelativePath, relative, StringComparison.Ordinal))
+            {
+                if (same.IsCloud != isCloud) cloud.Add((same, isCloud));
+                return same;
+            }
+            var song = new Song(path, relative, length, modified, created, isCloud);
+            ApplyFallback(song, root);
+            if (cache.TryGet(song, out var meta)) ApplyMeta(song, meta);
+            else if (known.Count > 0)
+            {
+                // editada con otro programa o recién llegada: sus etiquetas ya, si son pocas (si no, su página se rehacía sin
+                // ellas y la canción desaparecía de su álbum o su género); las demás, en segundo plano, con las de antes mientras
+                if (same != null) CopyTags(same, song);
+                if (!isCloud && !OnlineLibrary.IsOnline(path) && reading.Elapsed < TimeSpan.FromSeconds(1.5))
+                {
+                    reading.Start();
+                    if (MetadataReader.Read(path) is { } read)
+                    {
+                        cache.Put(song, read);
+                        ApplyMeta(song, read);
+                    }
+                    reading.Stop();
+                }
+            }
+            return song;
+        }
         foreach (var root in roots)
         {
             bool online = OnlineLibrary.IsOnlineRoot(root);
@@ -112,53 +149,37 @@ public sealed partial class LibraryService
             if (online)
             {
                 // carpeta en línea: lo que dice su índice (no hay nada en el disco; se reproduce desde la nube)
-                foreach (var path in OnlineLibrary.AudioFiles(root, AudioExtensions))
-                {
-                    var song = new Song(path, Path.GetRelativePath(root, path), 0, 0, 0, false);
-                    ApplyFallback(song, root);
-                    if (cache.TryGet(song, out var meta)) ApplyMeta(song, meta);
-                    songs.Add(song);
-                }
+                foreach (var path in OnlineLibrary.AudioFiles(root, AudioExtensions)) songs.Add(SongFor(root, path, 0, 0, 0, false));
             }
             else foreach (var fi in new DirectoryInfo(root).EnumerateFiles("*", opts))
             {
                 if (!AudioExtensions.Contains(fi.Extension)) continue;
-                var song = new Song(fi.FullName, Path.GetRelativePath(root, fi.FullName), fi.Length,
-                    fi.LastWriteTimeUtc.Ticks, fi.CreationTimeUtc.Ticks, IsCloudOnly(fi.Attributes));
-                ApplyFallback(song, root);
-                if (cache.TryGet(song, out var meta)) ApplyMeta(song, meta);
-                songs.Add(song);
+                songs.Add(SongFor(root, fi.FullName, fi.Length, fi.LastWriteTimeUtc.Ticks, fi.CreationTimeUtc.Ticks, IsCloudOnly(fi.Attributes)));
             }
-            songs.Sort((a, b) =>
-            {
-                int c = NaturalComparer.Instance.Compare(a.Directory, b.Directory);
-                return c != 0 ? c : NaturalComparer.Instance.Compare(a.FileName, b.FileName);
-            });
+            songs = InFolderOrder(songs);
 
             foreach (var s in songs)
             {
                 var dir = s.Directory;
                 while (true)
                 {
+                    // la primera canción de una carpeta es también la que la apunta como hija de la de encima
+                    bool first = !under.TryGetValue(dir, out var inside);
+                    if (first) under[dir] = inside = new List<Song>();
+                    inside!.Add(s);
                     counts[dir] = counts.GetValueOrDefault(dir) + 1;
                     if (Eq(dir, root)) break;
                     var parent = Path.GetDirectoryName(dir);
                     if (parent == null) break;
                     if (!children.TryGetValue(parent, out var kids)) children[parent] = kids = new List<string>();
-                    if (!kids.Contains(dir, StringComparer.OrdinalIgnoreCase)) kids.Add(dir);
+                    if (first) kids.Add(dir);
                     dir = parent;
                 }
             }
             list.AddRange(songs); // en el orden de las carpetas de música
         }
         var old = Songs;
-        if (SameFiles(old, roots, present, list))
-        {
-            var cloud = new List<(Song, bool)>();
-            for (int i = 0; i < list.Count; i++)
-                if (old[i].IsCloud != list[i].IsCloud) cloud.Add((old[i], list[i].IsCloud));
-            return new LoadResult(false, cloud);
-        }
+        if (SameFiles(old, roots, present, list)) return new LoadResult(false, cloud);
 
         foreach (var kids in children.Values)
             kids.Sort((a, b) => NaturalComparer.Instance.Compare(Path.GetFileName(a), Path.GetFileName(b)));
@@ -173,10 +194,10 @@ public sealed partial class LibraryService
         lock (_underLock)
         {
             Songs = list;
-            _under = new Dictionary<string, List<Song>>(StringComparer.OrdinalIgnoreCase);
+            _under = under;
         }
         Roots = roots;
-        return new LoadResult(true, Array.Empty<(Song, bool)>());
+        return new LoadResult(true, cloud);
     }
 
     /// <summary>
@@ -214,7 +235,7 @@ public sealed partial class LibraryService
     public IReadOnlyList<string> GetChildren(string dir) =>
         _children.TryGetValue(dir, out var kids) ? kids : Array.Empty<string>();
 
-    // canciones bajo cada carpeta, ya calculadas (las piden mucho las miniaturas de carpetas); se vacía en cada Load
+    // canciones bajo cada carpeta: salen del propio recorrido (las piden mucho las miniaturas de carpetas)
     private Dictionary<string, List<Song>> _under = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _underLock = new();
 
@@ -242,11 +263,31 @@ public sealed partial class LibraryService
     /// Carpeta del álbum: la de la canción o, si es una de discos («CD 1», «Disc 2», «Disco 1»…), la de encima. Así un
     /// álbum doble repartido en subcarpetas es un solo álbum.
     /// </summary>
-    public static string AlbumDirectory(string dir) =>
-        DiscFolder().IsMatch(Path.GetFileName(dir) ?? "") && Path.GetDirectoryName(dir) is { Length: > 0 } up ? up : dir;
+    public static string AlbumDirectory(string dir) => AlbumDirectories.GetOrAdd(dir, static d =>
+        DiscFolder().IsMatch(Path.GetFileName(d) ?? "") && Path.GetDirectoryName(d) is { Length: > 0 } up ? up : d);
 
-    /// <summary>Álbumes: canciones de la misma carpeta con el mismo nombre de álbum.</summary>
-    public List<AlbumInfo> GetAlbums() => Songs
+    // se pregunta por cada canción, y siempre por las mismas carpetas
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> AlbumDirectories = new(StringComparer.Ordinal);
+
+    /// <summary>Un catálogo ya calculado y con qué se calculó: vale mientras no cambien ni las canciones ni sus etiquetas.</summary>
+    private sealed record Catalog<T>(List<Song> Songs, int Tags, List<T> Items);
+    private Catalog<AlbumInfo>? _albums;
+    private Catalog<ArtistInfo>? _artists;
+
+    private List<T> Cached<T>(ref Catalog<T>? cache, Func<List<Song>, List<T>> build)
+    {
+        var songs = Songs;
+        int tags = Song.TagVersion;
+        if (Volatile.Read(ref cache) is { } c && ReferenceEquals(c.Songs, songs) && c.Tags == tags) return c.Items;
+        var items = build(songs);
+        Volatile.Write(ref cache, new Catalog<T>(songs, tags, items));
+        return items;
+    }
+
+    /// <summary>Álbumes: canciones de la misma carpeta con el mismo nombre de álbum. La lista es compartida: no se modifica.</summary>
+    public List<AlbumInfo> GetAlbums() => Cached(ref _albums, BuildAlbums);
+
+    private static List<AlbumInfo> BuildAlbums(List<Song> all) => all
         .GroupBy(AlbumKey, StringComparer.OrdinalIgnoreCase)
         .Select(g => BuildAlbum(g.Key, g))
         .OrderBy(a => a.Name, NaturalComparer.Instance)
@@ -287,8 +328,11 @@ public sealed partial class LibraryService
     /// <summary>
     /// Artistas por el artista del álbum (o el de la canción si las etiquetas no lo dicen). Los recopilatorios no crean un
     /// artista por cada canción suelta: sus canciones salen en los álbumes, y en la página de cada artista que aparezca.
+    /// La lista es compartida: no se modifica.
     /// </summary>
-    public List<ArtistInfo> GetArtists() => Songs
+    public List<ArtistInfo> GetArtists() => Cached(ref _artists, BuildArtists);
+
+    private static List<ArtistInfo> BuildArtists(List<Song> all) => all
         .Where(s => !s.IsCompilation)
         .GroupBy(s => s.ArtistKey, StringComparer.OrdinalIgnoreCase)
         .Where(g => g.Key.Length > 0)
@@ -313,6 +357,39 @@ public sealed partial class LibraryService
         Songs.Where(s => string.Equals(s.Genre, name, StringComparison.OrdinalIgnoreCase)).ToList();
 
     /// <summary>Título/artista/álbum deducidos de la ruta, para archivos sin etiquetas leídas.</summary>
+    /// <summary>
+    /// Lo mismo que <see cref="Path.GetRelativePath(string, string)"/> para algo de dentro de la carpeta, sin preguntar al
+    /// disco: esa lo hace por cada ruta que lleve «~» (podría ser un nombre corto), y las canciones en línea ni están en él.
+    /// </summary>
+    public static string Relative(string root, string path)
+    {
+        if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return Path.GetRelativePath(root, path);
+        if (path.Length == root.Length) return ".";
+        if (Path.EndsInDirectorySeparator(root)) return path[root.Length..]; // la raíz de un disco
+        return path[root.Length] == Path.DirectorySeparatorChar ? path[(root.Length + 1)..] : Path.GetRelativePath(root, path);
+    }
+
+    /// <summary>
+    /// Por carpeta y, dentro, por nombre de archivo. Las carpetas se ordenan aparte, una vez cada una: comparar así es lento,
+    /// y casi todas las comparaciones eran entre las mismas rutas.
+    /// </summary>
+    public static List<Song> InFolderOrder(List<Song> songs)
+    {
+        var dirs = songs.Select(s => s.Directory).Distinct(StringComparer.Ordinal).ToList();
+        dirs.Sort(NaturalComparer.Instance);
+        var order = new Dictionary<string, int>(dirs.Count, StringComparer.Ordinal);
+        int place = 0;
+        for (int i = 0; i < dirs.Count; i++)
+        {
+            // las que solo cambian en mayúsculas valen lo mismo: sus canciones van mezcladas, por nombre
+            if (i > 0 && NaturalComparer.Instance.Compare(dirs[i - 1], dirs[i]) != 0) place = i;
+            order[dirs[i]] = place;
+        }
+        var placed = songs.ConvertAll(s => (Place: order[s.Directory], Song: s));
+        placed.Sort((a, b) => a.Place != b.Place ? a.Place.CompareTo(b.Place) : NaturalComparer.Instance.Compare(a.Song.FileName, b.Song.FileName));
+        return placed.ConvertAll(p => p.Song);
+    }
+
     private static void ApplyFallback(Song s, string root)
     {
         var name = Path.GetFileNameWithoutExtension(s.FileName);
@@ -324,10 +401,29 @@ public sealed partial class LibraryService
         }
         s.Title = name.Trim();
 
-        var rel = Path.GetRelativePath(root, s.Directory);
+        var rel = Relative(root, s.Directory);
         var parts = rel == "." ? Array.Empty<string>() : rel.Split(Path.DirectorySeparatorChar);
         s.Artist = parts.Length > 0 ? parts[0] : "Artista desconocido";
         s.Album = parts.Length > 0 ? parts[^1] : "Música";
+    }
+
+    /// <summary>Las etiquetas de la misma canción antes de cambiar su archivo, hasta que se lean las nuevas.</summary>
+    private static void CopyTags(Song from, Song to)
+    {
+        to.Title = from.MetaTitle;
+        to.Artist = from.Artist;
+        to.Album = from.Album;
+        to.TrackNumber = from.TrackNumber;
+        to.Duration = from.Duration;
+        to.AlbumArtist = from.AlbumArtist;
+        to.DiscNumber = from.DiscNumber;
+        to.Year = from.Year;
+        to.Genre = from.Genre;
+        to.TrackGain = from.TrackGain;
+        to.AlbumGain = from.AlbumGain;
+        to.TrackPeak = from.TrackPeak;
+        to.AlbumPeak = from.AlbumPeak;
+        to.TagBpm = from.TagBpm;
     }
 
     public static void ApplyMeta(Song s, CachedMeta m)
@@ -347,6 +443,8 @@ public sealed partial class LibraryService
         s.AlbumPeak = m.PA;
         s.TagBpm = m.Bpm;
         // leída con una versión anterior: se usa ya, y se vuelve a leer en segundo plano para completar lo nuevo
-        s.MetadataLoaded = m.V >= CachedMeta.Current;
+        // (y una vacía que no se sepa ilegible fue un fallo pasajero de una versión anterior: también se vuelve a leer)
+        s.MetadataLoaded = m.V >= CachedMeta.Current && (!m.IsEmpty || m.Unreadable);
+        Song.TagsChanged();
     }
 }

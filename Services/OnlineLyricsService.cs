@@ -55,7 +55,7 @@ public static partial class OnlineLyricsService
         {
             if (!Pending.TryGetValue(key, out task!))
             {
-                task = FindCoreAsync(song, key);
+                task = Task.Run(() => FindCoreAsync(song, key)); // el JSON y Best, fuera del hilo de la interfaz
                 Pending[key] = task;
                 task.ContinueWith(_ => { lock (Pending) Pending.Remove(key); }, TaskScheduler.Default);
             }

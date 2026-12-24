@@ -27,6 +27,9 @@ public sealed class UpdateService
     public const string Repository = "Reyes-gh/echoplex";
 
     private const string OldSuffix = ".old";
+    private const string OldList = "echoplex-old.txt"; // los .old que dejó la actualización
+    // la limpieza (en segundo plano) y el cambio de archivos no pueden ir a la vez
+    private static readonly object FilesLock = new();
     private readonly string _apiUrl;
     private readonly string _appDir;
 
@@ -50,16 +53,61 @@ public sealed class UpdateService
     /// <summary>Borra los archivos *.old que dejó la actualización anterior (al arrancar la versión nueva).</summary>
     public static void CleanupOldFiles(string? appDir = null)
     {
+        lock (FilesLock)
+        {
+            try
+            {
+                var dir = appDir ?? AppContext.BaseDirectory;
+                var list = Path.Combine(dir, OldList);
+                if (File.Exists(list))
+                {
+                    var left = File.ReadAllLines(list)
+                        .Where(rel => rel.EndsWith(OldSuffix, StringComparison.OrdinalIgnoreCase) && !TryDelete(Path.Combine(dir, rel)))
+                        .ToList();
+                    if (left.Count == 0) File.Delete(list);
+                    else File.WriteAllLines(list, left);
+                }
+                else
+                {
+                    foreach (var f in UnlistedOldFiles(dir).ToList()) TryDelete(f);
+                }
+            }
+            catch
+            {
+                // carpeta sin acceso
+            }
+        }
+    }
+
+    // actualizaciones hechas por versiones que no dejaban lista: solo «x.old» con su «x» al lado, y de los que trae el zip
+    private static IEnumerable<string> UnlistedOldFiles(string dir)
+    {
+        static bool HasTarget(string f) => f.EndsWith(OldSuffix, StringComparison.OrdinalIgnoreCase) && File.Exists(f[..^OldSuffix.Length]);
+        var top = Directory.EnumerateFiles(dir, "*" + OldSuffix).Where(f =>
+        {
+            var name = Path.GetFileName(f[..^OldSuffix.Length]);
+            return HasTarget(f) && (name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                                    || name is "Echoplex.deps.json" or "Echoplex.runtimeconfig.json");
+        });
+        // los idiomas («es\*.resources.dll»)
+        return top.Concat(Directory.EnumerateDirectories(dir)
+            .SelectMany(d => Directory.EnumerateFiles(d, "*.resources.dll" + OldSuffix)).Where(HasTarget));
+    }
+
+    private static bool TryDelete(string file)
+    {
         try
         {
-            foreach (var f in Directory.EnumerateFiles(appDir ?? AppContext.BaseDirectory, "*" + OldSuffix, SearchOption.AllDirectories))
-            {
-                try { File.Delete(f); } catch { /* aún en uso: la próxima vez */ }
-            }
+            File.Delete(file);
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
         }
         catch
         {
-            // carpeta sin acceso
+            return false; // aún en uso: la próxima vez
         }
     }
 
@@ -184,6 +232,11 @@ public sealed class UpdateService
     /// <summary>Pone los archivos de <paramref name="staging"/> en <paramref name="appDir"/>; los actuales quedan como *.old.</summary>
     private static void Swap(string staging, string appDir)
     {
+        lock (FilesLock) SwapFiles(staging, appDir);
+    }
+
+    private static void SwapFiles(string staging, string appDir)
+    {
         var done = new List<(string target, bool hadOld)>();
         try
         {
@@ -199,6 +252,7 @@ public sealed class UpdateService
                 done.Add((target, had));
                 File.Copy(file, target);
             }
+            ListOldFiles(appDir, done.Where(d => d.hadOld).Select(d => Path.GetRelativePath(appDir, d.target) + OldSuffix));
         }
         catch
         {
@@ -216,6 +270,20 @@ public sealed class UpdateService
                 }
             }
             throw;
+        }
+    }
+
+    private static void ListOldFiles(string appDir, IEnumerable<string> old)
+    {
+        try
+        {
+            var list = Path.Combine(appDir, OldList);
+            var before = File.Exists(list) ? File.ReadAllLines(list) : Array.Empty<string>();
+            File.WriteAllLines(list, before.Union(old, StringComparer.OrdinalIgnoreCase).ToList());
+        }
+        catch
+        {
+            // sin lista: quedan los .old hasta la próxima actualización
         }
     }
 
