@@ -80,6 +80,7 @@ public sealed partial class SubsonicServer : IDisposable
         if (!_dirty) _dirtySince = DateTime.Now;
         _dirty = true;
         _covers.Clear();
+        Interlocked.Exchange(ref _coverBytes, 0);
     }
 
     /// <summary>El índice al día (en el hilo de la interfaz). Mientras se leen etiquetas, como mucho uno cada 5 s.</summary>
@@ -273,6 +274,8 @@ public sealed partial class SubsonicServer : IDisposable
     // ======================================================================
 
     private readonly ConcurrentDictionary<string, byte[]> _covers = new();
+    private const long MaxCoverBytes = 16L << 20; // el móvil guarda las suyas: aquí solo las de ahora
+    private long _coverBytes;
 
     private async Task<HttpLite.Response> CoverAsync(HttpLite.Request req)
     {
@@ -284,8 +287,13 @@ public sealed partial class SubsonicServer : IDisposable
             // las mismas que en Echoplex (se buscan en el hilo de la interfaz; lo pesado ya va aparte)
             var image = await await _host.Ui.InvokeAsync(() => CoverImage(id, size > 0 ? size : 600), DispatcherPriority.Background);
             bytes = image == null ? Array.Empty<byte>() : await Task.Run(() => Jpeg(image));
-            if (_covers.Count > 500) _covers.Clear();
-            if (bytes.Length > 0) _covers[key] = bytes; // los «no hay» no se guardan: puede aparecer
+            if (_covers.Count > 500 || Interlocked.Read(ref _coverBytes) > MaxCoverBytes)
+            {
+                _covers.Clear();
+                Interlocked.Exchange(ref _coverBytes, 0);
+            }
+            // los «no hay» no se guardan: puede aparecer
+            if (bytes.Length > 0 && _covers.TryAdd(key, bytes)) Interlocked.Add(ref _coverBytes, bytes.Length);
         }
         if (bytes.Length == 0)
         {

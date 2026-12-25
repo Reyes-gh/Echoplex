@@ -174,6 +174,14 @@ public static partial class OnlineLibrary
         }
     }
 
+    /// <summary>Ya está guardado en el disco y se leerá de ahí: no hace falta también en memoria.</summary>
+    private static void ForgetBytes(string path)
+    {
+        if (Find(path) is not { } e) return;
+        lock (Small)
+            if (Small.Remove(e.Url, out var old)) _smallBytes -= old.Length; // en la cola se queda la dirección, que no pesa
+    }
+
     /// <summary>Abre un archivo en línea para leer sus etiquetas (pidiendo solo los trozos que hagan falta).</summary>
     public static TagLib.File? OpenTags(string path)
     {

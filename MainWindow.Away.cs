@@ -96,6 +96,44 @@ public partial class MainWindow
         StopResting();
         var ct = (_rest = new CancellationTokenSource()).Token;
         Task.Run(() => LightMode.GiveBackMemory(() => _vm.Player.WantsToPlay, ct));
+        _ = ReleaseGraphics(ct);
+    }
+
+    private bool _graphicsReleased;
+
+    /// <summary>
+    /// Suelta la memoria de vídeo. WPF no la devuelve por esconder la ventana, sino al pasar a dibujar por software, y solo
+    /// cuando prepara fotogramas; como con la ventana escondida no prepara ninguno, se le piden en otra de un píxel, transparente.
+    /// Solo si no queda nada a la vista: en otro escritorio o con la sesión bloqueada, Windows sigue enseñando la ventana.
+    /// </summary>
+    private async Task ReleaseGraphics(CancellationToken ct)
+    {
+        if (_graphicsReleased || _mini != null || (IsVisible && WindowState != WindowState.Minimized)) return;
+        _graphicsReleased = true;
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+        var dot = new System.Windows.Shapes.Rectangle();
+        // WS_POPUP | WS_VISIBLE; sin foco, sin botón en la barra de tareas y sin recibir clics
+        using var helper = new HwndSource(new HwndSourceParameters("Echoplex", 1, 1)
+        {
+            PositionX = 0,
+            PositionY = 0,
+            WindowStyle = unchecked((int)0x90000000),
+            ExtendedWindowStyle = 0x08000000 | 0x80 | 0x20,
+            UsesPerPixelOpacity = true,
+        }) { RootVisual = dot };
+        for (int i = 0; i < 20 && !ct.IsCancellationRequested; i++)
+        {
+            dot.Fill = new SolidColorBrush(Color.FromArgb(1, (byte)i, 0, 0));
+            await Task.Delay(30);
+        }
+    }
+
+    /// <summary>Vuelve a dibujar con la tarjeta gráfica, antes de que se vea nada.</summary>
+    private void RestoreGraphics()
+    {
+        if (!_graphicsReleased) return;
+        _graphicsReleased = false;
+        RenderOptions.ProcessRenderMode = RenderMode.Default;
     }
 
     private void StopResting()
@@ -120,6 +158,7 @@ public partial class MainWindow
     {
         _restTimer.Stop();
         StopResting();
+        RestoreGraphics();
         // todavía con Anim.Away puesto: lo que se pone al día llega de golpe, sin fundidos ni deslizamientos
         LightMode.Set(false);
         _vm.Away = false; // la línea de la letra que suena

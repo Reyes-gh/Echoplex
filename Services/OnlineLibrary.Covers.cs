@@ -59,6 +59,7 @@ public static partial class OnlineLibrary
                     var tmp = file + ".tmp";
                     File.WriteAllBytes(tmp, Shrink(bytes));
                     File.Move(tmp, file, overwrite: true);
+                    if (!embedded) ForgetBytes(path);
                 }
             }
             catch

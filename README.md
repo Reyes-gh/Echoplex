@@ -65,6 +65,11 @@ Las instalaciones existentes (desde la 1.0.1) la encontrarán la próxima vez qu
 
 ## Versiones
 
+### 2.0.5
+- **Mucha menos memoria con Echoplex minimizado o en la bandeja**: a los pocos segundos devuelve también la memoria de vídeo de la ventana, y al volver está igual que la dejaste.
+- **Carpetas en línea**: las carátulas ya guardadas en el disco no se quedan además en memoria.
+- **Móvil**: las carátulas que se le mandan ocupan como mucho unos megas de memoria en el PC.
+
 ### 2.0.4
 - **Mucho más fluido, con el mismo aspecto**:
   - **Buscar**: los resultados salen en la mitad de tiempo y escribir ya no se atasca, tampoco con bibliotecas de miles de canciones.

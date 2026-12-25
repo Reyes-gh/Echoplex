@@ -1,7 +1,6 @@
 # Optimización y revisión de fallos
 
-Seguimiento del trabajo en la rama `optimizacion-2.0.4`. Objetivo: que todo vaya fluido y sin fallos **con el mismo aspecto**.
-Todo está en el árbol de trabajo, sin commit y sin subir.
+Seguimiento de las ramas `optimizacion-2.0.4` (publicada) y `ligero-2.0.5` (sin commit y sin subir). Objetivo: que todo vaya fluido y sin fallos **con el mismo aspecto**.
 
 ## Cómo se mide
 
@@ -172,7 +171,37 @@ Cómo se recoge (con 200 MB sin usar y 116 en uso):
 | 2 × (de fondo + 25 pequeñas) | 282 MB | 14 ms |
 
 El sonido entregado a Windows solo cubre 83 ms: la agresiva se usa en silencio y, sonando, la de pasos cortos. Durante ella el
-sonido entregado no bajó de 83 ms. Descartado por no servir: `HeapCompact`, pasar la ventana a dibujado por software, y
+sonido entregado no bajó de 83 ms. Descartado por no servir: `HeapCompact` y
 `EmptyWorkingSet`, que solo baja la cifra del Administrador de tareas.
 
 Sin medir: canciones en línea y una sesión real larga con esta versión.
+
+## Memoria de vídeo y carátulas (2.0.5)
+
+En una sesión real con la ventana maximizada y minimizada después: 636 MB de memoria privada, de ellos 344 de vídeo y 165 de .NET. El
+banco no lo enseñaba porque WPF no reserva esa memoria si la ventana está entera fuera de la pantalla: tiene que tocar un monitor.
+
+| Ventana de 2560×1400, zoom 1,1 (privada) | 2.0.4 | 2.0.5 |
+|---|---|---|
+| Minimizada, sonando | 338 MB (149 de vídeo) | 159 MB (0 de vídeo) |
+| Minimizada, en pausa | sin medir | 136 MB (0 de vídeo) |
+
+Sesión real, minimizada a los pocos minutos de abrir: 632 → 231 MB privada, 441 → 334 de RAM, 344 → 0 de vídeo; CPU 0,02 % del PC.
+Sin medir: una sesión de horas.
+
+- **Vídeo** (`MainWindow.ReleaseGraphics`): WPF solo suelta esa memoria al pasar **todo el proceso** a dibujar por software y preparar
+  fotogramas; pasar solo la ventana, plegar el contenido o preparar fotogramas sin cambiar de modo no suelta nada. Con la ventana
+  escondida no prepara ninguno: se le piden 20 en otra de un píxel, transparente y sin foco. Llega a cero a los 12 s de esconderla,
+  también en la cuarta vuelta. `RestoreGraphics` vuelve a la tarjeta al regresar. Leído en la pantalla:
+  desde minimizada se ve a los 0,2 s, igual que en la 2.0.4 (es la animación de Windows); desde la bandeja, a los 0,13 s en vez de 0,02.
+  Volver pintando por software y pasar luego a la tarjeta no lo mejora. Ojo al medir: `PrintWindow` devuelve la ventana vacía si no
+  asoma ningún píxel en un monitor (el borde invisible no cuenta).
+  No se hace con el mini reproductor abierto, ni en otro escritorio, con la sesión bloqueada o la pantalla apagada si la ventana
+  sigue abierta.
+- **Carátulas en línea** (`OnlineLibrary.ForgetBytes`): las originales se quedaban en memoria (hasta 48 MB) aunque ya se leen del disco.
+  Es la explicación más probable de los 63 MB de objetos grandes de la sesión real; no se ha vuelto a medir en una.
+- **Carátulas para el móvil** (`SubsonicServer`): tope de 16 MB además del de 500.
+
+Probado y descartado: `GCConserveMemory` y `GCgen0size` (170-172 MB con y sin ellos); la aurora a 15 fotogramas (la diferencia de CPU no
+sale del ruido). La biblioteca de 12.000 canciones ocupa unos 11 MB en .NET: recortarla no compensa. Sin tocar: la canción en línea que
+suena se guarda entera en memoria a propósito (saltar atrás sin bajarla otra vez y aguantar cortes de red).

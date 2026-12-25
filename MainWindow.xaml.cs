@@ -1651,6 +1651,8 @@ public partial class MainWindow : Window
     {
         if (_mini != null) { _mini.Activate(); return; }
         CloseFullView(animate: false);
+        StopResting();
+        RestoreGraphics();
         _mini = new MiniPlayerWindow(_vm);
         _mini.ExpandRequested += RestoreFromMini;
         _mini.Closed += (s, e) =>
