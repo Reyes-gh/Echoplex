@@ -27,11 +27,10 @@ Todas las opciones están en **Ajustes** (engranaje abajo a la izquierda, menú 
 
 ## Instalación
 
-1. Instala el [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64) si no lo tienes.
-2. Descarga `Echoplex-<versión>-win-x64.zip` de [Releases](../../releases), descomprímelo y abre `Echoplex.exe`.
-3. Windows SmartScreen puede avisar la primera vez porque el ejecutable no está firmado: **Más información → Ejecutar de todas formas**.
-4. La primera vez usa tu carpeta **Música** de Windows; añade otras desde Ajustes o con el botón **+** junto a «Carpetas».
-5. En el móvil (Android 8 o posterior, opcional): descarga `Echoplex-<versión>-android.apk` de la misma release, instálalo y escanea el QR de *Ajustes → Móvil* en Echoplex del PC.
+1. Descarga `Echoplex-<versión>-win-x64.zip` de [Releases](../../releases), descomprímelo y abre `Echoplex.exe`.
+2. Windows SmartScreen puede avisar la primera vez porque el ejecutable no está firmado: **Más información → Ejecutar de todas formas**.
+3. La primera vez usa tu carpeta **Música** de Windows; añade otras desde Ajustes o con el botón **+** junto a «Carpetas».
+4. En el móvil (Android 8 o posterior, opcional): descarga `Echoplex-<versión>-android.apk` de la misma release, instálalo y escanea el QR de *Ajustes → Móvil* en Echoplex del PC.
 
 Los ajustes, playlists e historial se guardan en `%LocalAppData%\Echoplex`; la carpeta del programa no guarda nada tuyo.
 
@@ -39,23 +38,22 @@ Los ajustes, playlists e historial se guardan en `%LocalAppData%\Echoplex`; la c
 
 ## Compilar
 
-Requiere el SDK de .NET 8.
+Requiere [Rust](https://rustup.rs) con las herramientas de C++ de Visual Studio. El programa está en `nativo/` (cómo está hecho: `nativo/LEEME.md`).
 
 ```powershell
-dotnet build -c Release
-.\publish.ps1          # release en app\Echoplex-<versión>\
-.\publish.ps1 -Zip     # además, el .zip para GitHub Releases
+.\nativo\publica.ps1          # release en app\Echoplex-<versión>\
+.\nativo\publica.ps1 -Zip     # además, el .zip para GitHub Releases
 ```
 
-`publish.ps1` recorta con ILLink las librerías de terceros (NAudio, TagLib# y CommunityToolkit.Mvvm) para dejar solo lo que usa Echoplex; lo que hay que conservar aunque no se vea usado está en `trim.xml`. Con `-NoTrim` van enteras.
+El zip lleva `Echoplex.exe` y un `Echoplex.dll` vacío, solo con el número de versión: los Echoplex anteriores a la 2.1.0 no aceptan la actualización sin él, y el nuevo lo borra al abrirse. La versión en C# (hasta la 2.0.5) sigue en la raíz, y de ella salen el diseño de las ventanas y el icono.
 
 ## Publicar una versión
 
-1. Sube `<Version>` en `Echoplex.csproj` (p. ej. `2.0.1`).
+1. Sube `version` en `nativo/app/Cargo.toml` y compila una vez para que cambie también `Cargo.lock` (p. ej. `2.0.1`).
 2. Escribe las notas en `.github/notas/2.0.1.md` (si no, se usa la sección `### 2.0.1` de este README).
-3. Haz push a `main`. GitHub Actions ve que esa versión no tiene release, compila con `publish.ps1 -Zip` y publica la release **`v2.0.1`** con **`Echoplex-2.0.1-win-x64.zip`** (el nombre que busca el actualizador). Los push que no cambian la versión no publican nada.
+3. Haz push a `main`. GitHub Actions ve que esa versión no tiene release, compila con `nativo/publica.ps1 -Zip` y publica la release **`v2.0.1`** con **`Echoplex-2.0.1-win-x64.zip`** (el nombre que busca el actualizador). Los push que no cambian la versión no publican nada.
 
-Si hiciera falta a mano: `.\publish.ps1 -Zip` y crear la release con esa etiqueta y ese zip.
+Si hiciera falta a mano: `.\nativo\publica.ps1 -Zip` y crear la release con esa etiqueta y ese zip.
 
 El paquete fuera de casa (`tailscale/`, en Go con tsnet de Tailscale) se compila en el mismo paso y se adjunta como **`Echoplex-2.0.1-fuera-de-casa-windows.zip`**: no va en el zip de Echoplex; Echoplex lo descarga desde *Ajustes → Móvil* y comprueba su huella SHA-256. El mismo programa, para Android, va dentro de la app.
 
@@ -64,6 +62,12 @@ La app de Android (`android/`) sale con la misma versión: tras publicar la rele
 Las instalaciones existentes (desde la 1.0.1) la encontrarán la próxima vez que se abran.
 
 ## Versiones
+
+### 2.1.0
+- **Echoplex es ahora un programa nativo**, rehecho entero con el mismo aspecto: se abre antes, ocupa mucha menos memoria y va suave también en PC modestos o sin tarjeta gráfica.
+- **Ya no hace falta instalar .NET**: es un solo `Echoplex.exe`.
+- **Tus datos siguen igual**: listas, favoritas, historial y ajustes se leen de donde estaban.
+- **Por ahora no están**: la lectura de la ventana con lectores de pantalla y *Actualizar carátula en Discord*.
 
 ### 2.0.5
 - **Mucha menos memoria con Echoplex minimizado o en la bandeja**: a los pocos segundos devuelve también la memoria de vídeo de la ventana, y al volver está igual que la dejaste.

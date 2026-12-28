@@ -1,0 +1,36 @@
+[package]
+name = "movil"
+version = "0.1.0"
+edition = "2024"
+description = "Echoplex en el móvil: servidor Subsonic/OpenSubsonic y el paquete fuera de casa"
+publish = false
+
+[lib]
+name = "movil"
+
+[dependencies]
+red = { path = "../red" }
+serde_json = { version = "1", features = ["preserve_order"] }
+miniz_oxide = "0.8"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_Security_Cryptography",
+    "Win32_System_SystemInformation",
+    "Win32_System_Time",
+    "Win32_UI_Shell",
+]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[dev-dependencies]
+windows = { version = "0.62", features = ["Win32_Security_Cryptography"] }

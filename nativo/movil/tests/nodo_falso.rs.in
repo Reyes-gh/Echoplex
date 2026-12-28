@@ -1,0 +1,27 @@
+// Un echoplex-tailscale.exe de mentira: cuenta estados y obedece por la entrada estándar. No toca la red.
+use std::io::{BufRead, Write};
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let dato = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned().unwrap_or_default();
+    if dato("-hostname") == "muere" {
+        return;
+    }
+    let decir = |s: String| {
+        println!("{s}");
+        std::io::stdout().flush().unwrap();
+    };
+    decir("basura que no es JSON".into());
+    decir(format!(r#"{{"type":"state","state":"Running","ip":"100.64.0.7","dnsName":"{}","user":"{}"}}"#, dato("-hostname"), dato("-target")));
+    for linea in std::io::stdin().lock().lines().map_while(Result::ok) {
+        match linea.as_str() {
+            "login" => decir(r#"{"type":"state","state":"NeedsLogin","authUrl":"http://127.0.0.1/entrar"}"#.into()),
+            "logout" => decir(r#"{"type":"error","message":"sin sesion"}"#.into()),
+            "quit" if dato("-hostname") != "sordo" => return,
+            _ => {}
+        }
+    }
+    if dato("-hostname") == "sordo" {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+    }
+}

@@ -1,5 +1,5 @@
-# Publica la release al hacer push a main: si la <Version> de Echoplex.csproj aún no tiene release en GitHub,
-# compila con publish.ps1 -Zip y crea la release v<versión> con Echoplex-<versión>-win-x64.zip adjunto
+# Publica la release al hacer push a main: si la versión de nativo/app/Cargo.toml aún no tiene release en GitHub,
+# compila con nativo/publica.ps1 -Zip y crea la release v<versión> con Echoplex-<versión>-win-x64.zip adjunto
 # (el nombre que busca el actualizador). Si esa versión ya está publicada, no hace nada.
 #
 # Notas de la release: .github/notas/<versión>.md; si no existe, la sección "### <versión>" del README.
@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v=$(grep -oPm1 '(?<=<Version>)[^<]+' Echoplex.csproj)
+          v=$(grep -oPm1 '^version = "\K[^"]+' nativo/app/Cargo.toml)
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if gh release view "v$v" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "La release v$v ya existe: nada que publicar."
@@ -47,17 +47,20 @@ jobs:
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      RUSTUP_TOOLCHAIN: 1.98.0
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
+      - name: Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo instalar Rust" }
 
       - name: Compilar y empaquetar
         shell: pwsh
-        run: ./publish.ps1 -Zip
+        run: ./nativo/publica.ps1 -Zip
 
       # el paquete fuera de casa (Tailscale dentro de Echoplex): va aparte, no en el zip; se baja desde Ajustes → Móvil
       - uses: actions/setup-go@v5
@@ -156,7 +159,7 @@ jobs:
           ORG_GRADLE_PROJECT_echoplexStorePassword: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/echoplex.jks"
-          gradle -p android --no-daemon assembleRelease -PechoplexStoreFile="$RUNNER_TEMP/echoplex.jks"
+          gradle -p android --no-daemon assembleRelease -PechoplexVersion="$VERSION" -PechoplexStoreFile="$RUNNER_TEMP/echoplex.jks"
           rm -f "$RUNNER_TEMP/echoplex.jks"
 
       - name: Añadir el APK a la release

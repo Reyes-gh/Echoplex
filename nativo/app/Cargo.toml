@@ -1,0 +1,42 @@
+[package]
+name = "echoplex"
+version = "2.1.0"
+edition = "2024"
+description = "Echoplex: reproductor de música"
+build = "build.rs"
+
+[[bin]]
+name = "Echoplex"
+path = "src/main.rs"
+
+[features]
+# la versión para probar: con una copia de los datos en %LocalAppData%\Echoplex-Nativo, sin tocar los de la otra
+prueba = []
+
+[dependencies]
+motor = { path = "../motor" }
+datos = { path = "../datos" }
+audio = { path = "../audio" }
+red = { path = "../red" }
+union_echoplex = { path = "../union" }
+qrcodegen = "1.8"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Power", "Win32_System_RemoteDesktop", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release.package.symphonia-metadata]
+opt-level = "z"
+[profile.release.package.regex-lite]
+opt-level = "z"
+
+# para probar: compila en segundos
+[profile.rapido]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

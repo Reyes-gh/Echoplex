@@ -5,10 +5,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// La versión es la misma que la de Echoplex del PC (<Version> de Echoplex.csproj, o -PechoplexVersion=1.2.3).
+// La versión es la misma que la de Echoplex del PC (la de nativo/app/Cargo.toml, o -PechoplexVersion=1.2.3).
 val echoplexVersion: String = providers.gradleProperty("echoplexVersion").orNull
-    ?: rootDir.resolve("../Echoplex.csproj").takeIf { it.exists() }?.readText()
-        ?.let { Regex("<Version>([^<]+)</Version>").find(it)?.groupValues?.get(1) }
+    ?: rootDir.resolve("../nativo/app/Cargo.toml").takeIf { it.exists() }?.readText()
+        ?.let { Regex("(?m)^version = \"([^\"]+)\"").find(it)?.groupValues?.get(1) }
     ?: "0.0.1"
 // 1.2.3 -> 10203 (cada versión sube el número, que es lo que Android mira para actualizar)
 val echoplexVersionCode = echoplexVersion.split('.').map { it.toIntOrNull() ?: 0 }.let { (it.getOrElse(0) { 0 } * 100 + it.getOrElse(1) { 0 }) * 100 + it.getOrElse(2) { 0 } }

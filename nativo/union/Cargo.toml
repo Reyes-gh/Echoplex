@@ -1,0 +1,51 @@
+[package]
+name = "union_echoplex"
+version = "0.1.0"
+edition = "2024"
+description = "Echoplex sin ventana: une datos, audio, red y móvil. La app crea una Casa y le da órdenes"
+publish = false
+
+[lib]
+name = "union_echoplex"
+
+[dependencies]
+audio = { path = "../audio" }
+datos = { path = "../datos" }
+movil = { path = "../movil" }
+red = { path = "../red" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Imaging",
+    "Win32_Media_MediaFoundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_IO",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[dev-dependencies]
+windows = { version = "0.62", features = ["Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Etiquetas que aquí casi no se usan: pequeñas y no rápidas. Solo cuenta en el Cargo.toml del programa final: copiarlo allí
+[profile.release.package.symphonia-metadata]
+opt-level = "z"
+[profile.release.package.regex-lite]
+opt-level = "z"

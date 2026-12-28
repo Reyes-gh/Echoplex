@@ -1,0 +1,32 @@
+[package]
+name = "datos"
+version = "0.1.0"
+edition = "2024"
+description = "Datos de Echoplex: canciones, etiquetas, biblioteca, ajustes, playlists, búsqueda, letras y temas"
+publish = false
+
+[lib]
+name = "datos"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_SystemInformation",
+    "Win32_System_Time",
+    "Win32_UI_Shell",
+]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

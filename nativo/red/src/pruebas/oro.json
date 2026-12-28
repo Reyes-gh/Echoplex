@@ -1,0 +1,2150 @@
+{
+  "casos": {
+    "palabras": [
+      "Canción de Prueba (Remastered 2011)",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "  Doble   espacio\t[Live] ",
+      "Tema - Radio Edit",
+      "- Tema",
+      "(Intro)",
+      "¿?¡!",
+      "Tema (feat. Otro) [Deluxe {x}]",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a\u00A0b\u2003c",
+      "x (a (b) c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...  ",
+      "...",
+      "",
+      "a%20b+c%zz%C3%B1%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "pools": [
+      [
+        {
+          "id": 1,
+          "trackName": "Tema Falso",
+          "artistName": "Grupo Falso",
+          "albumName": "Otro",
+          "duration": 180.4,
+          "instrumental": false,
+          "plainLyrics": "uno",
+          "syncedLyrics": "[00:01.00] uno dos tres\n[00:05.50] cuatro cinco\n[01:00.00] final"
+        },
+        {
+          "id": 2,
+          "trackName": "Tema falso (Live)",
+          "artistName": "Grupo Falso",
+          "albumName": "Disco Uno",
+          "duration": 181,
+          "instrumental": false,
+          "plainLyrics": null,
+          "syncedLyrics": "[00:01.00] uno dos tres\r\n[00:05.50][00:20.00] cuatro cinco\r\n[00:06.00](coro coro coro)\n[02:59.00] ultima\n[03:00.10]\n"
+        },
+        {
+          "id": 3,
+          "trackName": "Tema Falso",
+          "artistName": "Grupo Falso",
+          "albumName": "Disco Uno",
+          "duration": 180,
+          "instrumental": false,
+          "plainLyrics": null,
+          "syncedLyrics": "[00:01.00] linea larguisima que nadie puede cantar en tan poquisimo tiempo de verdad\n[00:01.10] otra\n[05:00.00] fuera"
+        },
+        {
+          "id": 1,
+          "trackName": "Tema Falso",
+          "artistName": "Grupo Falso",
+          "albumName": "Disco Uno",
+          "duration": 180,
+          "instrumental": false,
+          "plainLyrics": null,
+          "syncedLyrics": "[00:01.00] uno dos tres\r\n[00:05.50][00:20.00] cuatro cinco\r\n[00:06.00](coro coro coro)\n[02:59.00] ultima\n[03:00.10]\n"
+        }
+      ],
+      [
+        {
+          "id": 4,
+          "trackName": "Tema Falso",
+          "artistName": "Grupo Falso",
+          "albumName": "Disco Uno",
+          "duration": 190,
+          "instrumental": false,
+          "plainLyrics": "no",
+          "syncedLyrics": "[00:01.00] uno dos tres\r\n[00:05.50][00:20.00] cuatro cinco\r\n[00:06.00](coro coro coro)\n[02:59.00] ultima\n[03:00.10]\n"
+        },
+        {
+          "id": 5,
+          "trackName": "Tema Falso - Acústica",
+          "artistName": "Grupo Falso",
+          "albumName": "Nada",
+          "duration": 179,
+          "instrumental": false,
+          "plainLyrics": "texto\nplano",
+          "syncedLyrics": null
+        }
+      ],
+      [
+        {
+          "id": 6,
+          "trackName": "Tema Falso",
+          "artistName": "Grupo Falso",
+          "albumName": "Disco Uno",
+          "duration": 180,
+          "instrumental": true,
+          "plainLyrics": null,
+          "syncedLyrics": null
+        }
+      ],
+      [
+        {
+          "id": 7,
+          "trackName": "Tema Falso",
+          "artistName": "Grupo Falso",
+          "albumName": "",
+          "duration": null,
+          "instrumental": false,
+          "plainLyrics": null,
+          "syncedLyrics": "[00:01.00] uno dos tres\n[00:05.50] cuatro cinco\n[01:00.00] final"
+        },
+        {
+          "id": 8,
+          "trackName": "Tema Falso",
+          "artistName": "Grupo Falso",
+          "albumName": "Disco Uno Deluxe",
+          "duration": 180,
+          "instrumental": false,
+          "plainLyrics": "   ",
+          "syncedLyrics": "[00:00.00] cero"
+        }
+      ],
+      [
+        {
+          "id": 9,
+          "trackName": "Otra",
+          "artistName": "Grupo Falso",
+          "albumName": "Disco Uno",
+          "duration": 180,
+          "instrumental": false,
+          "plainLyrics": null,
+          "syncedLyrics": "[00:01.00] uno dos tres\n[00:05.50] cuatro cinco\n[01:00.00] final"
+        }
+      ],
+      [
+        {
+          "trackName": "Tema Falso",
+          "duration": 180,
+          "syncedLyrics": "[00:01] a\nmal\n[00:02.5]b [00:03.10] c\n [0:1.2] no\n[100:00.00] tarde"
+        }
+      ]
+    ],
+    "paginas": {
+      "https://drive.google.com/embeddedfolderview?id=CARPETA_FALSA_01&resourcekey=clave-1": {
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<html><div class=\"flip-entries\"><div class=\"flip-entry\" id=\"entry-a\" tabindex=\"0\" role=\"link\"><div class=\"flip-entry-info\"><a href=\"https://drive.google.com/file/d/ARCHIVO_FALSO_01/view?usp=drive_web\" target=\"_blank\"><div class=\"flip-entry-visual\"></div><div class=\"flip-entry-title\">01 Tema &amp; Coro.mp3</div></a></div></div>\n<div class=\"flip-entry\" id=\"entry-b\" tabindex=\"0\" role=\"link\"><div class=\"flip-entry-info\"><a href=\"https://drive.google.com/drive/folders/SUBCARPETA_FALSA?resourcekey=k2&amp;usp=x\" target=\"_blank\"><div class=\"flip-entry-visual\"></div><div class=\"flip-entry-title\">Disco: Uno/Dos</div></a></div></div>\n<div class=\"flip-entry\" id=\"entry-c\" tabindex=\"0\" role=\"link\"><div class=\"flip-entry-info\"><a href=\"https://drive.google.com/file/d/ARCHIVO_FALSO_02/view\" target=\"_blank\"><div class=\"flip-entry-visual\"></div><div class=\"flip-entry-title\">notas.txt</div></a></div></div>\n<div class=\"flip-entry\" id=\"entry-d\" tabindex=\"0\" role=\"link\"><div class=\"flip-entry-info\"><a href=\"https://drive.google.com/file/d/ARCHIVO_FALSO_03/view\" target=\"_blank\"><div class=\"flip-entry-visual\"></div><div class=\"flip-entry-title\">folder.JPG</div></a></div></div>\n<div class=\"flip-entry\" id=\"entry-e\" tabindex=\"0\" role=\"link\"><div class=\"flip-entry-info\"><a href=\"https://drive.google.com/open?id=corto\" target=\"_blank\"><div class=\"flip-entry-visual\"></div><div class=\"flip-entry-title\">x.mp3</div></a></div></div>\n<div class=\"flip-entry\" id=\"entry-e2\" tabindex=\"0\" role=\"link\"><div class=\"flip-entry-info\"><a href=\"https://drive.google.com/open?id=ARCHIVO_FALSO_05\" target=\"_blank\"><div class=\"flip-entry-visual\"></div><div class=\"flip-entry-title\">  Pi&#241;a.FLAC </div></a></div></div>\n</div></html>",
+        "headers": {}
+      },
+      "https://drive.google.com/embeddedfolderview?id=SUBCARPETA_FALSA&resourcekey=k2": {
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<div class='x flip-entries'><div class=\"flip-entry\" id=\"entry-f\" tabindex=\"0\" role=\"link\"><div class=\"flip-entry-info\"><a href=\"https://drive.google.com/file/d/ARCHIVO_FALSO_04/view\" target=\"_blank\"><div class=\"flip-entry-visual\"></div><div class=\"flip-entry-title\">Ñ.flac</div></a></div></div>\n<div class=\"flip-entry\" id=\"entry-g\" tabindex=\"0\" role=\"link\"><div class=\"flip-entry-info\"><a href=\"https://drive.google.com/file/d/ARCHIVO_FALSO_06/view\" target=\"_blank\"><div class=\"flip-entry-visual\"></div><div class=\"flip-entry-title\">Ñ.lrc</div></a></div></div>\n",
+        "headers": {}
+      },
+      "https://drive.google.com/embeddedfolderview?id=CARPETA_PRIVADA_1": {
+        "status": 403,
+        "type": "text/html",
+        "body": "no",
+        "headers": {}
+      },
+      "https://drive.google.com/embeddedfolderview?id=CARPETA_ACCESO_1": {
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<html>Inicia sesión</html>",
+        "headers": {}
+      },
+      "https://drive.google.com/embeddedfolderview?id=CARPETA_VACIA_01": {
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "<div class=\"flip-entries\"></div>",
+        "headers": {}
+      },
+      "https://drive.usercontent.google.com/download?id=SUELTO_FALSO_01&export=download&confirm=t": {
+        "status": 200,
+        "type": "audio/mpeg",
+        "body": "",
+        "headers": {
+          "Content-Disposition": "attachment; filename=\"x.mp3\"; filename*=UTF-8''Canci%C3%B3n%20suelta.mp3"
+        }
+      },
+      "https://drive.usercontent.google.com/download?id=SUELTO_FALSO_02&export=download&confirm=t": {
+        "status": 200,
+        "type": "audio/flac",
+        "body": "",
+        "headers": {
+          "Content-Disposition": "attachment; filename=\"con espacio.flac\""
+        }
+      },
+      "http://musica.test/m%C3%BAsica/": {
+        "status": 200,
+        "type": "text/html;charset=utf-8",
+        "body": "<html><a href=\"?C=N;O=D\">Name</a><a href=\"/\">up</a><A class=x HREF = 'Disco%20Uno/'>d</A><a href=\"suelta%20%26%20m%C3%A1s.mp3\">s</a>\n<a href=\"tilde á.ogg\">t</a><a href=\"nota.txt\">n</a><a href=\"mailto:a@example.com\">m</a><a href=\"http://otro.test/m%C3%BAsica/x.mp3\">o</a><a href=\"/m%C3%BAsica/raiz.wav\">r</a><a href=\"Disco%20Uno/\">rep</a><a href=\"q.mp3?x=1\">q</a><a href=\"a&amp;b.mp3\">amp</a><a href=\"#z\">z</a><a name=\"k\">k</a><a title=\"href='engaño.mp3'\" href=\"bueno.mp3\">b</a></html>",
+        "headers": {}
+      },
+      "http://musica.test/m%C3%BAsica/Disco%20Uno/": {
+        "status": 200,
+        "type": "text/html",
+        "body": "<a href=\"../\">..</a><a href=\"01.flac\">1</a><a href=\"cover.PNG\">c</a><a href=\"./CD2/\">2</a><a href=\"%2e%2e/%2e%2e/fuera.mp3\">f</a>",
+        "headers": {}
+      },
+      "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/": {
+        "status": 200,
+        "type": "text/html",
+        "body": "<a href=\"uno.m4a\">1</a><a href=\"uno.lrc\">1</a>",
+        "headers": {}
+      },
+      "http://musica.test/soloimagenes/": {
+        "status": 200,
+        "type": "text/html",
+        "body": "<a href=\"a.jpg\">1</a>",
+        "headers": {}
+      },
+      "http://musica.test/nada/": {
+        "status": 200,
+        "type": "text/html",
+        "body": "hola",
+        "headers": {}
+      },
+      "http://musica.test/radio": {
+        "status": 200,
+        "type": "audio/mpeg",
+        "body": "xx",
+        "headers": {
+          "Content-Disposition": "attachment; filename=\"En directo.mp3\""
+        }
+      },
+      "http://musica.test/roto/": {
+        "status": 500,
+        "type": "text/plain",
+        "body": "x",
+        "headers": {}
+      },
+      "https://api-badgerp.svc.ms/v1.0/token": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"token\": \"permiso-falso\", \"expiryTimeUtc\": \"2099-01-01T00:00:00Z\"}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9lbmxhY2UtZmFsc28_ZT1hYmM/driveitem?$select=id": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"id\": \"x\"}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL3UvYy9mYWxzby9hcmNoaXZv/driveitem?$select=id": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"id\": \"x\"}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9wcml2YWRv/driveitem?$select=id": {
+        "status": 403,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"error\": {}}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9wcml2YWRv/driveitem": {
+        "status": 403,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"error\": {}}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9lbmxhY2UtZmFsc28_ZT1hYmM/driveitem": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"id\": \"R!1\", \"name\": \"Música\", \"folder\": {}, \"webUrl\": \"https://onedrive.live.com/?id=R\", \"parentReference\": {\"driveId\": \"DRV\"}}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL3UvYy9mYWxzby9hcmNoaXZv/driveitem": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"id\": \"F9\", \"name\": \"Suelta ñ.mp3\", \"file\": {}, \"webUrl\": \"https://onedrive.live.com/?id=F9\", \"parentReference\": {\"driveId\": \"DRV\"}}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/delta?token=latest": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"value\": [], \"@odata.deltaLink\": \"https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/delta?token=t1\"}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/children?$top=999": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"value\": [{\"id\": \"F1\", \"name\": \"b.mp3\", \"file\": {}, \"webUrl\": \"https://onedrive.live.com/?id=F1\", \"parentReference\": {\"driveId\": \"DRV\"}}, {\"id\": \"D1\", \"name\": \"Disco: 1\", \"folder\": {\"childCount\": 1}, \"webUrl\": \"https://onedrive.live.com/?id=D1\"}, {\"id\": \"D2\", \"name\": \"aDisco\", \"folder\": {\"childCount\": 1}, \"webUrl\": \"https://onedrive.live.com/?id=D2\"}, {\"id\": \"F2\", \"name\": \"folder.jpg\", \"file\": {}, \"webUrl\": \"https://onedrive.live.com/?id=F2\", \"parentReference\": {\"driveId\": \"DRV\"}, \"@content.downloadUrlNoAuth\": \"https://my.microsoftpersonalcontent.com/_api/v2.0/directo/F2\"}, {\"id\": \"F3\", \"name\": \"leer.txt\", \"file\": {}, \"webUrl\": \"https://onedrive.live.com/?id=F3\", \"parentReference\": {\"driveId\": \"DRV\"}}], \"@odata.nextLink\": \"https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/children?$top=999&$skiptoken=2\"}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/children?$top=999&$skiptoken=2": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"value\": [{\"id\": \"F4\", \"name\": \"A.flac\", \"file\": {}, \"webUrl\": \"https://onedrive.live.com/?id=F4\", \"parentReference\": {\"driveId\": \"DRV\"}}]}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/D1/children?$top=999": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"value\": [{\"id\": \"F5\", \"name\": \"01.m4a\", \"file\": {}, \"webUrl\": \"https://onedrive.live.com/?id=F5\", \"parentReference\": {\"driveId\": \"DRV\"}}, {\"id\": \"F6\", \"name\": \"01.lrc\", \"file\": {}, \"webUrl\": \"https://onedrive.live.com/?id=F6\", \"parentReference\": {\"driveId\": \"DRV\"}}]}",
+        "headers": {}
+      },
+      "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/D2/children?$top=999": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"value\": [{\"id\": \"F7\", \"name\": \"Zeta.opus\", \"file\": {}, \"webUrl\": \"https://onedrive.live.com/?id=F7\", \"parentReference\": {\"driveId\": \"DRV\"}}]}",
+        "headers": {}
+      },
+      "https://api.deezer.com/search/album?q=artist%3A%22Grupo%20Falso%22%20album%3A%22Disco%20Uno%22&limit=15": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"data\": [{\"title\": \"Disco Uno (Live)\", \"artist\": {\"name\": \"Grupo Falso\"}, \"cover_big\": \"https://img.test/live.jpg\"}, {\"title\": \"Disco Uno (Deluxe)\", \"artist\": {\"name\": \"Grupo Falso y Otros\"}, \"cover_big\": \"https://img.test/dlx.jpg\"}, {\"title\": \"Disco Uno\", \"artist\": {\"name\": \"Grupo Fálso\"}, \"cover_big\": \"https://img.test/bien.jpg\"}]}",
+        "headers": {}
+      },
+      "https://api.deezer.com/search/album?q=artist%3A%22Grupo%20Falso%22%20album%3A%22Disco%20Dos%22&limit=15": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"data\": []}",
+        "headers": {}
+      },
+      "https://api.deezer.com/search/album?q=Grupo%20Falso%20Disco%20Dos&limit=15": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"data\": [{\"title\": \"Disco Dos Mil\", \"artist\": {\"name\": \"Grupo Falso\"}, \"cover_big\": \"https://img.test/no.jpg\"}]}",
+        "headers": {}
+      },
+      "https://itunes.apple.com/search?term=Grupo%20Falso%20Disco%20Dos&entity=album&limit=15": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"results\": [{\"collectionName\": \"Disco Dos - EP\", \"artistName\": \"Grupo Falso\", \"artworkUrl100\": \"https://img.test/a/100x100bb.jpg\"}]}",
+        "headers": {}
+      },
+      "https://api.deezer.com/search/track?q=Grupo%20Falso%20Sencillo&limit=15": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"data\": [{\"title\": \"Sencillo\", \"artist\": {\"name\": \"Grupo Falso\"}, \"album\": {\"cover_big\": \"https://img.test/s.jpg\"}}]}",
+        "headers": {}
+      },
+      "https://api.deezer.com/search/album?q=artist%3A%22Grupo%20Falso%22%20album%3A%22Saturado%22&limit=15": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"error\": {\"code\": 4}}",
+        "headers": {}
+      },
+      "https://api.deezer.com/search/album?q=Grupo%20Falso%20Saturado&limit=15": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"error\": {\"code\": 4}}",
+        "headers": {}
+      },
+      "https://itunes.apple.com/search?term=Grupo%20Falso%20Saturado&entity=album&limit=15": {
+        "status": 403,
+        "type": "application/json; charset=utf-8",
+        "body": "no",
+        "headers": {}
+      },
+      "https://api.deezer.com/search?limit=15&q=Grupo%20Falso%20Tema%20Falso": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"data\": [{\"id\": 11, \"title\": \"Tema Falso (Mix)\", \"title_short\": \"Tema Falso\", \"artist\": {\"name\": \"Grupo Falso\"}, \"duration\": 190}, {\"id\": 12, \"title\": \"Tema Falso\", \"artist\": {\"name\": \"Grupo Falso\"}, \"duration\": 181}, {\"id\": 13, \"title\": \"Tema Falso\", \"artist\": {\"name\": \"Otro\"}, \"duration\": 180}, {\"id\": 14, \"title\": \"Tema Falso\", \"artist\": {\"name\": \"Grupo Falso\"}, \"duration\": 300}]}",
+        "headers": {}
+      },
+      "https://api.deezer.com/track/12": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"bpm\": 0}",
+        "headers": {}
+      },
+      "https://api.deezer.com/track/11": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"bpm\": 122.5}",
+        "headers": {}
+      },
+      "https://api.deezer.com/search?limit=15&q=Grupo%20Falso%20Nada": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"data\": []}",
+        "headers": {}
+      },
+      "https://api.deezer.com/search?limit=15&q=Grupo%20Falso%20Cuota": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"error\": {\"code\": 4}}",
+        "headers": {}
+      },
+      "https://lrclib.net/api/get?artist_name=Grupo%20Falso&track_name=Tema%20Falso&album_name=Disco%20Uno&duration=180": {
+        "status": 404,
+        "type": "application/json; charset=utf-8",
+        "body": "{}",
+        "headers": {}
+      },
+      "https://lrclib.net/api/search?track_name=Tema%20Falso&artist_name=Grupo%20Falso&album_name=Disco%20Uno": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "[{\"id\": 1, \"trackName\": \"Tema Falso\", \"artistName\": \"Grupo Falso\", \"albumName\": \"Otro\", \"duration\": 180.4, \"instrumental\": false, \"plainLyrics\": \"uno\", \"syncedLyrics\": \"[00:01.00] uno dos tres\\n[00:05.50] cuatro cinco\\n[01:00.00] final\"}, {\"id\": 2, \"trackName\": \"Tema falso (Live)\", \"artistName\": \"Grupo Falso\", \"albumName\": \"Disco Uno\", \"duration\": 181, \"instrumental\": false, \"plainLyrics\": null, \"syncedLyrics\": \"[00:01.00] uno dos tres\\r\\n[00:05.50][00:20.00] cuatro cinco\\r\\n[00:06.00](coro coro coro)\\n[02:59.00] ultima\\n[03:00.10]\\n\"}, {\"id\": 3, \"trackName\": \"Tema Falso\", \"artistName\": \"Grupo Falso\", \"albumName\": \"Disco Uno\", \"duration\": 180, \"instrumental\": false, \"plainLyrics\": null, \"syncedLyrics\": \"[00:01.00] linea larguisima que nadie puede cantar en tan poquisimo tiempo de verdad\\n[00:01.10] otra\\n[05:00.00] fuera\"}, {\"id\": 1, \"trackName\": \"Tema Falso\", \"artistName\": \"Grupo Falso\", \"albumName\": \"Disco Uno\", \"duration\": 180, \"instrumental\": false, \"plainLyrics\": null, \"syncedLyrics\": \"[00:01.00] uno dos tres\\r\\n[00:05.50][00:20.00] cuatro cinco\\r\\n[00:06.00](coro coro coro)\\n[02:59.00] ultima\\n[03:00.10]\\n\"}]",
+        "headers": {}
+      },
+      "https://lrclib.net/api/search?track_name=Tema%20Falso&album_name=Disco%20Uno": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "[{\"id\": 4, \"trackName\": \"Tema Falso\", \"artistName\": \"Grupo Falso\", \"albumName\": \"Disco Uno\", \"duration\": 190, \"instrumental\": false, \"plainLyrics\": \"no\", \"syncedLyrics\": \"[00:01.00] uno dos tres\\r\\n[00:05.50][00:20.00] cuatro cinco\\r\\n[00:06.00](coro coro coro)\\n[02:59.00] ultima\\n[03:00.10]\\n\"}, {\"id\": 5, \"trackName\": \"Tema Falso - Acústica\", \"artistName\": \"Grupo Falso\", \"albumName\": \"Nada\", \"duration\": 179, \"instrumental\": false, \"plainLyrics\": \"texto\\nplano\", \"syncedLyrics\": null}]",
+        "headers": {}
+      },
+      "https://lrclib.net/api/search?track_name=Tema%20Falso&artist_name=Grupo%20Falso": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "[]",
+        "headers": {}
+      },
+      "https://lrclib.net/api/search?q=Tema%20Falso%20Disco%20Uno": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "[]",
+        "headers": {}
+      },
+      "https://lrclib.net/api/search?track_name=Tema%20Falso": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "[{\"id\": 6, \"trackName\": \"Tema Falso\", \"artistName\": \"Grupo Falso\", \"albumName\": \"Disco Uno\", \"duration\": 180, \"instrumental\": true, \"plainLyrics\": null, \"syncedLyrics\": null}]",
+        "headers": {}
+      },
+      "https://ws.audioscrobbler.com/2.0/": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"scrobbles\":{}}",
+        "headers": {}
+      },
+      "https://api.listenbrainz.org/1/submit-listens": {
+        "status": 200,
+        "type": "application/json; charset=utf-8",
+        "body": "{\"status\":\"ok\"}",
+        "headers": {}
+      }
+    },
+    "uris": [
+      [
+        "http://a.test/x/y",
+        "../z w/ñ?q=á b&c=%zz#f"
+      ],
+      [
+        "http://a.test/x/",
+        "//b.test/k"
+      ],
+      [
+        "http://a.test/x/",
+        "./a/../b/."
+      ],
+      [
+        "http://a.test/x/",
+        "%2e%2e/c"
+      ],
+      [
+        "http://a.test/x/",
+        "a:b"
+      ],
+      [
+        "http://A.Test:80/x",
+        "?q"
+      ],
+      [
+        "https://ñandú.test/á",
+        "b[1]{2}|`^\"<>'"
+      ],
+      [
+        "http://a.test:8080",
+        "x\\y"
+      ],
+      [
+        "http://a.test/",
+        "http:x"
+      ],
+      [
+        "http://u:p@a.test/x",
+        "y"
+      ],
+      [
+        "http://a.test/%7Euser/%41",
+        "%c3%b1"
+      ],
+      [
+        "http://a.test/x",
+        "  y  "
+      ],
+      [
+        "http://127.0.0.1:99/",
+        "\u3000z"
+      ],
+      [
+        "http://a.test/",
+        "%2f%5b%c3%b1%C3zz%e9%5c%20%7e%41%0a%25%2b"
+      ],
+      [
+        "http://a.test/",
+        "x?a=%c3%b1&b=%2f%e9%zz%41"
+      ],
+      [
+        "http://a.test/",
+        "https:y"
+      ],
+      [
+        "http://a.test/a/b",
+        "http:/c"
+      ],
+      [
+        "http://a.test/a/b",
+        "http:?q"
+      ],
+      [
+        "http://a.test/",
+        "%e2%82%ac%f0%9f%8e%b5%ed%a0%80%c2%80%e2%80%8b%e2%80%ae"
+      ],
+      [
+        "http://a.test/",
+        "\uFEFFa​b­"
+      ],
+      [
+        "http://a.test/",
+        "a%2e%2e/b%2F../c"
+      ],
+      [
+        "http://a.test/",
+        "%ef%bf%bf%ee%80%80"
+      ]
+    ],
+    "ordenes": [
+      "\"C:\\Mi carpeta\\sube.exe\" --a \"b c\"",
+      "C:\\Programas\\con espacio\\subir.EXE  --modo x",
+      "python C:\\x\\imgur.py",
+      "sube",
+      "C:\\x.exe",
+      "  \"C:\\sin cerrar\\x.exe arg",
+      "C:\\a.bat",
+      "D:\\p\\foobar2000\\py.exe \"D:\\p\\foobar2000\\up load.py\" D:\\q\\r.txt,z",
+      "x.cmd.exe foo"
+    ],
+    "extractos": [
+      "error\r\ncon ghp_abcdefghij0123456789 y github_pat_ABCDEFGHIJKLMN_1",
+      "Authorization: Bearer abcdefghijklmnop.qrst y token   0123456789abcdef- fin",
+      "token corto",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "  ghx_abcdefghijkl gho_corto Token\n0123456789ABCDEF"
+    ],
+    "urls": [
+      "https://a.test/x.jpg",
+      "http://a.test/x.jpg",
+      "https://a.test/X.BMP?x=1",
+      "https://a.test/x.tif",
+      "ftp://a.test/xx.png",
+      "no es url largo",
+      "https://a",
+      "https://a.test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ],
+    "tailscale": [
+      "{\"BackendState\":\"Running\",\"Self\":{\"DNSName\":\"mi-pc.tail1.ts.net.\",\"TailscaleIPs\":[\"fd7a::1\",\"100.64.0.9\"]}}",
+      "{\"BackendState\":\"Stopped\"}",
+      "{\"BackendState\":\"Running\",\"Self\":{\"DNSName\":\"\",\"TailscaleIPs\":null}}",
+      "[]",
+      "x",
+      "{\"Self\":{\"DNSName\":null}}"
+    ],
+    "formularios": [
+      "a=1&b=dos+palabras&b=otra&&c&=v&d=%C3%B1%2B&e=%zz=",
+      "u=x"
+    ],
+    "artistas": [
+      "Uno feat. Dos",
+      "Uno (feat. Dos)",
+      "feat. Dos",
+      "Uno ft Dos featuring Tres",
+      " Uno [Ft. Dos]",
+      "Uno FEAT. Dos",
+      "Uno, Dos",
+      "Lift Off"
+    ],
+    "carpetas": [
+      "https://drive.google.com/drive/folders/CARPETA_FALSA_01?resourcekey=clave-1&usp=sharing",
+      "https://drive.google.com/drive/folders/CARPETA_PRIVADA_1",
+      "https://drive.google.com/open?id=CARPETA_ACCESO_1",
+      "https://drive.google.com/drive/u/0/folders/CARPETA_VACIA_01",
+      "https://drive.google.com/file/d/SUELTO_FALSO_01/view",
+      "https://drive.google.com/uc?export=download&id=SUELTO_FALSO_02",
+      "http://musica.test/m%C3%BAsica/",
+      "http://musica.test/música/",
+      "http://musica.test/m%C3%BAsica/Disco%20Uno/",
+      "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac",
+      "http://musica.test/soloimagenes/",
+      "http://musica.test/nada/",
+      "http://musica.test/radio",
+      "http://musica.test/roto/",
+      "hola",
+      "https://1drv.ms/f/c/falso/enlace-falso?e=abc",
+      "https://1drv.ms/u/c/falso/archivo",
+      "https://1drv.ms/f/c/falso/privado"
+    ]
+  },
+  "oro": {
+    "escape": [
+      "Canci%C3%B3n%20de%20Prueba%20%28Remastered%202011%29",
+      "%C3%91and%C3%BA%20%26%20Compa%C3%B1%C3%ADa",
+      "Stra%C3%9Fe%207",
+      "%C4%B0stanbul%20%C4%B1s%C4%B1",
+      "%CE%A3%CE%91%CE%A3%20%CE%9F%CE%94%CE%9F%CE%A3",
+      "%EF%AC%81n%20de%20%EF%AC%81esta",
+      "e%CC%81lan%20a%CC%88",
+      "%E6%97%A5%E6%9C%AC%E8%AA%9E%20%E3%81%AE%20%E6%9B%B2%20-%20%E5%BE%8C%E7%B7%A8",
+      "%F0%9F%8E%B5%20Tema%20%F0%9D%94%98no",
+      "%20%20Doble%20%20%20espacio%09%5BLive%5D%20",
+      "Tema%20-%20Radio%20Edit",
+      "-%20Tema",
+      "%28Intro%29",
+      "%C2%BF%3F%C2%A1%21",
+      "Tema%20%28feat.%20Otro%29%20%5BDeluxe%20%7Bx%7D%5D",
+      "%EF%BC%A6%EF%BC%B5%EF%BC%AC%EF%BC%AC%20%EF%BD%97%EF%BD%89%EF%BD%84%EF%BD%94%EF%BD%88",
+      "%C7%85%20%C3%9F%20%E1%BA%9E%20%CF%82%20%E2%85%A7%20%C2%BD%20%C2%B2",
+      "a%C2%A0b%E2%80%83c",
+      "x%20%28a%20%28b%29%20c%29%20y",
+      "sin%20cerrar%20%28abc",
+      "K%20%E2%84%AA%20%E2%84%A6%20ohm",
+      "%D9%82%D8%B7%D8%B9%D8%A9%20%D9%A1%D9%A2%D9%A3",
+      "%E0%B8%AB%E0%B8%99%E0%B8%B6%E0%B9%88%E0%B8%87",
+      "Tema%3A%201%2F2%20%22citado%22%20%3Cb%3E%20%7C%20a%2Ab%3F.",
+      "trail...%20%20",
+      "...",
+      "",
+      "a%2520b%2Bc%25zz%25C3%25B1%25C3",
+      "%26amp%3B%20%26%23241%3B%20%26%23xF1%3B%20%26eacute%3B%20%26nbsp%3Bx%20%26bogus%3B%20%26lt%3Bb%26gt%3B%20%26%230%3B%20%26%2355357%3B"
+    ],
+    "unescape": [
+      "Canción de Prueba (Remastered 2011)",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "  Doble   espacio\t[Live] ",
+      "Tema - Radio Edit",
+      "- Tema",
+      "(Intro)",
+      "¿?¡!",
+      "Tema (feat. Otro) [Deluxe {x}]",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a\u00A0b\u2003c",
+      "x (a (b) c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...  ",
+      "...",
+      "",
+      "a b+c%zzñ%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "html": [
+      "Canción de Prueba (Remastered 2011)",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "  Doble   espacio\t[Live] ",
+      "Tema - Radio Edit",
+      "- Tema",
+      "(Intro)",
+      "¿?¡!",
+      "Tema (feat. Otro) [Deluxe {x}]",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a\u00A0b\u2003c",
+      "x (a (b) c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...  ",
+      "...",
+      "",
+      "a%20b+c%zz%C3%B1%C3",
+      "& ñ ñ é \u00A0x &bogus; <b> \u0000 &#55357;"
+    ],
+    "lower": [
+      "canción de prueba (remastered 2011)",
+      "ñandú & compañía",
+      "straße 7",
+      "İstanbul ısı",
+      "σασ οδοσ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 tema \uD835\uDD18no",
+      "  doble   espacio\t[live] ",
+      "tema - radio edit",
+      "- tema",
+      "(intro)",
+      "¿?¡!",
+      "tema (feat. otro) [deluxe {x}]",
+      "ｆｕｌｌ ｗｉｄｔｈ",
+      "ǆ ß ß ς ⅷ ½ ²",
+      "a\u00A0b\u2003c",
+      "x (a (b) c) y",
+      "sin cerrar (abc",
+      "k k ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...  ",
+      "...",
+      "",
+      "a%20b+c%zz%c3%b1%c3",
+      "&amp; &#241; &#xf1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "extension": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ". Otro) [Deluxe {x}]",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ".  ",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "stem": [
+      "Canción de Prueba (Remastered 2011)",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "  Doble   espacio\t[Live] ",
+      "Tema - Radio Edit",
+      "- Tema",
+      "(Intro)",
+      "¿?¡!",
+      "Tema (feat",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a\u00A0b\u2003c",
+      "x (a (b) c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "2 \"citado\" <b> | a*b?",
+      "trail..",
+      "..",
+      "",
+      "a%20b+c%zz%C3%B1%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "clean": [
+      "Canción de Prueba (Remastered 2011)",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "Doble   espacio_[Live]",
+      "Tema - Radio Edit",
+      "- Tema",
+      "(Intro)",
+      "¿_¡!",
+      "Tema (feat. Otro) [Deluxe {x}]",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a\u00A0b\u2003c",
+      "x (a (b) c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema_ 1_2 _citado_ _b_ _ a_b_",
+      "trail",
+      "_",
+      "_",
+      "a%20b+c%zz%C3%B1%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "hash": [
+      "ddf3176c593971705d7f7045",
+      "a96857775308a2db2b785304",
+      "7d00b57c8616ee4ea64bb838",
+      "d1330fdf5c45551cbdf42f3b",
+      "b3897143baccc43d741afef8",
+      "664eb700191e850bee40e617",
+      "31ba345a3c0223082afbfb75",
+      "98c999bc0f6ac499a8e3f3ea",
+      "7713c784065744ac3b81a80e",
+      "9966bd02e0ed10a878369306",
+      "9da5bcc8ff3934df3eae5b1e",
+      "be22e0749720f6e6fe1985aa",
+      "35966fc37d7ec804861929d2",
+      "1e31ee18ee47416f45563847",
+      "0fecdb58a4726cda996b7db6",
+      "cd0667d941489e120a19bf20",
+      "f4adc2c16dc4c64b17fd5ceb",
+      "14d182c9214d4cee4532b493",
+      "1bdda80dfad401f2b96f9af2",
+      "48b78cd1a4eafe24aca62808",
+      "ceff4620b41b97b98f879502",
+      "2552f2875b85502c4e181de6",
+      "27ff8aebddfd38b8ecad7206",
+      "b560c8fb1680efb51f689e09",
+      "5b0e3812d8669d8a4586a7c9",
+      "6eae3a5b062c6d0d79f070c2",
+      "da39a3ee5e6b4b0d3255bfef",
+      "ee900e5d579340f831ba1fbf",
+      "e5f8d5b418ea1328fb4bd75e"
+    ],
+    "share": [
+      "u!Q2FuY2nDs24gZGUgUHJ1ZWJhIChSZW1hc3RlcmVkIDIwMTEp",
+      "u!w5FhbmTDuiAmIENvbXBhw7HDrWE",
+      "u!U3RyYcOfZSA3",
+      "u!xLBzdGFuYnVsIMSxc8Sx",
+      "u!zqPOkc6jIM6fzpTOn86j",
+      "u!76yBbiBkZSDvrIFlc3Rh",
+      "u!ZcyBbGFuIGHMiA",
+      "u!5pel5pys6KqeIOOBriDmm7IgLSDlvoznt6g",
+      "u!8J-OtSBUZW1hIPCdlJhubw",
+      "u!RG9ibGUgICBlc3BhY2lvCVtMaXZlXQ",
+      "u!VGVtYSAtIFJhZGlvIEVkaXQ",
+      "u!LSBUZW1h",
+      "u!KEludHJvKQ",
+      "u!wr8_wqEh",
+      "u!VGVtYSAoZmVhdC4gT3RybykgW0RlbHV4ZSB7eH1d",
+      "u!77ym77y177ys77ysIO-9l--9ie-9hO-9lO-9iA",
+      "u!x4Ugw58g4bqeIM-CIOKFpyDCvSDCsg",
+      "u!YcKgYuKAg2M",
+      "u!eCAoYSAoYikgYykgeQ",
+      "u!c2luIGNlcnJhciAoYWJj",
+      "u!SyDihKog4oSmIG9obQ",
+      "u!2YLYt9i52Kkg2aHZotmj",
+      "u!4Lir4LiZ4Li24LmI4LiH",
+      "u!VGVtYTogMS8yICJjaXRhZG8iIDxiPiB8IGEqYj8u",
+      "u!dHJhaWwuLi4",
+      "u!Li4u",
+      "u!",
+      "u!YSUyMGIrYyV6eiVDMyVCMSVDMw",
+      "u!JmFtcDsgJiMyNDE7ICYjeEYxOyAmZWFjdXRlOyAmbmJzcDt4ICZib2d1czsgJmx0O2ImZ3Q7ICYjMDsgJiM1NTM1Nzs"
+    ],
+    "cachekey": [
+      "3F669C857485541E166F",
+      "75DD615B6B2CC663C9A6",
+      "7912900511591E69D2E5",
+      "7B79E215133BE2260D14",
+      "2AE6ED068E3CC9325B4F",
+      "216D0E6ED31A9A503249",
+      "F8307D2A8E3DD33FA4FA",
+      "12F42250375324EDBAA1",
+      "5008AEA8531AD2306DC6",
+      "A891ECA211B9C6B8B1CF",
+      "01DC1D21FAFD8F8EDEEC",
+      "33EED54CEA5315875952",
+      "73B860F5845E0F84B98C",
+      "D40D5BA191B8F69C88F2",
+      "8B161B71FB4F6971A65A",
+      "F1DED584DDB6E113B5AE",
+      "9BCEEA144F01BFF33551",
+      "FD0F1B9119F0C759C12B",
+      "CEE7ECE0950A3DF3E858",
+      "3A36CD8B17A7DC9AC8E8",
+      "64C8976DB84C3BA63F10",
+      "A8DFDA10E97AAD2CF263",
+      "7D15E49007F0DA62E68D",
+      "219EEA371DEB45949BC7",
+      "02EC26F9A36C81505433",
+      "295C69FE36FDD2C89FDF",
+      "7D8213FEB553879534CE",
+      "3FCB1E434C49A6FBF6E2",
+      "9228DA16F29EEFBC0566"
+    ],
+    "normalize": [
+      "cancion de prueba remastered 2011",
+      "nandu and compania",
+      "straße 7",
+      "Istanbul ısı",
+      "σασ οδοσ",
+      "ﬁn de ﬁesta",
+      "elan a",
+      "日本語 の 曲 後編",
+      "tema no",
+      "doble espacio live",
+      "tema radio edit",
+      "tema",
+      "intro",
+      "",
+      "tema feat otro deluxe x",
+      "ｆｕｌｌ ｗｉｄｔｈ",
+      "ǆ ß ß ς",
+      "a b c",
+      "x a b c y",
+      "sin cerrar abc",
+      "k k ω ohm",
+      "قطعة ١٢٣",
+      "หนง",
+      "tema 1 2 citado b a b",
+      "trail",
+      "",
+      "",
+      "a 20b c zz c3 b1 c3",
+      "and amp and 241 and xf1 and eacute and nbsp x and bogus and lt b and gt and 0 and 55357"
+    ],
+    "basetitle": [
+      "Canción de Prueba",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "Doble   espacio",
+      "Tema",
+      "- Tema",
+      "",
+      "¿?¡!",
+      "Tema    ]",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a\u00A0b\u2003c",
+      "x   c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...",
+      "...",
+      "",
+      "a%20b+c%zz%C3%B1%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "lsimplify": [
+      "Canción de Prueba",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "Doble espacio",
+      "Tema",
+      "- Tema",
+      "",
+      "¿?¡!",
+      "Tema",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a b c",
+      "x c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...",
+      "...",
+      "",
+      "a%20b+c%zz%C3%B1%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "lnorm": [
+      "cancióndepruebaremastered2011",
+      "ñandúcompañía",
+      "straße7",
+      "İstanbulısı",
+      "σασοδοσ",
+      "ﬁndeﬁesta",
+      "elana",
+      "日本語の曲後編",
+      "temano",
+      "dobleespaciolive",
+      "temaradioedit",
+      "tema",
+      "intro",
+      "",
+      "temafeatotrodeluxex",
+      "ｆｕｌｌｗｉｄｔｈ",
+      "ǆßßς",
+      "abc",
+      "xabcy",
+      "sincerrarabc",
+      "kkωohm",
+      "قطعة١٢٣",
+      "หนง",
+      "tema12citadobab",
+      "trail",
+      "",
+      "",
+      "a20bczzc3b1c3",
+      "amp241xf1eacutenbspxbogusltbgt055357"
+    ],
+    "bsimplify": [
+      "Canción de Prueba",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "Doble espacio",
+      "Tema - Radio Edit",
+      "- Tema",
+      "(Intro)",
+      "¿?¡!",
+      "Tema",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a b c",
+      "x c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...",
+      "...",
+      "",
+      "a%20b+c%zz%C3%B1%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "dclean": [
+      "Canción de Prueba (Remastered 2011)",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "Doble espacio [Live]",
+      "Tema - Radio Edit",
+      "- Tema",
+      "(Intro)",
+      "¿?¡!",
+      "Tema (feat. Otro) [Deluxe {x}]",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a b c",
+      "x (a (b) c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...",
+      "...",
+      null,
+      "a%20b+c%zz%C3%B1%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "fit": [
+      "Canción de Prueba (Remastered 2011)",
+      "Ñandú & Compañía",
+      "Straße 7",
+      "İstanbul ısı",
+      "ΣΑΣ ΟΔΟΣ",
+      "ﬁn de ﬁesta",
+      "élan ä",
+      "日本語 の 曲 - 後編",
+      "\uD83C\uDFB5 Tema \uD835\uDD18no",
+      "  Doble   espacio\t[Live] ",
+      "Tema - Radio Edit",
+      "- Tema",
+      "(Intro)",
+      "¿?¡!",
+      "Tema (feat. Otro) [Deluxe {x}]",
+      "ＦＵＬＬ ｗｉｄｔｈ",
+      "ǅ ß ẞ ς Ⅷ ½ ²",
+      "a\u00A0b\u2003c",
+      "x (a (b) c) y",
+      "sin cerrar (abc",
+      "K K Ω ohm",
+      "قطعة ١٢٣",
+      "หนึ่ง",
+      "Tema: 1/2 \"citado\" <b> | a*b?.",
+      "trail...  ",
+      "...",
+      "⠀",
+      "a%20b+c%zz%C3%B1%C3",
+      "&amp; &#241; &#xF1; &eacute; &nbsp;x &bogus; &lt;b&gt; &#0; &#55357;"
+    ],
+    "fitlargo": "ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ\uD83C\uDFB5 ab ñ…",
+    "principal": [
+      "Uno",
+      "Uno (feat. Dos)",
+      "feat. Dos",
+      "Uno",
+      "Uno [Ft. Dos]",
+      "Uno",
+      "Uno, Dos",
+      "Lift Off"
+    ],
+    "ordenes": [
+      [
+        "C:\\Mi carpeta\\sube.exe",
+        "--a \"b c\"",
+        [
+          "C:\\Mi carpeta\\sube.exe"
+        ]
+      ],
+      [
+        "C:\\Programas\\con espacio\\subir.EXE",
+        "--modo x",
+        [
+          "C:\\Programas\\con espacio\\subir.EXE"
+        ]
+      ],
+      [
+        "python",
+        "C:\\x\\imgur.py",
+        [
+          "C:\\x\\imgur.py"
+        ]
+      ],
+      [
+        "sube",
+        "",
+        []
+      ],
+      [
+        "C:\\x.exe",
+        "",
+        [
+          "C:\\x.exe"
+        ]
+      ],
+      [
+        "\"C:\\sin cerrar\\x.exe",
+        "arg",
+        [
+          "C:\\sin cerrar\\x.exe"
+        ]
+      ],
+      [
+        "C:\\a.bat",
+        "",
+        [
+          "C:\\a.bat"
+        ]
+      ],
+      [
+        "D:\\p\\foobar2000\\py.exe",
+        "\"D:\\p\\foobar2000\\up load.py\" D:\\q\\r.txt,z",
+        [
+          "D:\\p\\foobar2000\\py.exe",
+          "D:\\p\\foobar2000\\up load.py"
+        ]
+      ],
+      [
+        "x.cmd.exe",
+        "foo",
+        []
+      ]
+    ],
+    "extractos": [
+      "error con *** y ***",
+      "Authorization: *** y *** fin",
+      "token corto",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+      "ghx_abcdefghijkl gho_corto ***"
+    ],
+    "urls": [
+      [
+        true,
+        true
+      ],
+      [
+        false,
+        true
+      ],
+      [
+        true,
+        false
+      ],
+      [
+        true,
+        false
+      ],
+      [
+        false,
+        true
+      ],
+      [
+        false,
+        true
+      ],
+      [
+        false,
+        true
+      ],
+      [
+        false,
+        true
+      ]
+    ],
+    "tailscale": [
+      [
+        "mi-pc.tail1.ts.net",
+        "100.64.0.9",
+        true
+      ],
+      [
+        null,
+        null,
+        false
+      ],
+      [
+        null,
+        null,
+        true
+      ],
+      null,
+      null,
+      [
+        null,
+        null,
+        false
+      ]
+    ],
+    "formularios": [
+      {
+        "a": [
+          "1"
+        ],
+        "b": [
+          "dos palabras",
+          "otra"
+        ],
+        "c": [
+          ""
+        ],
+        "": [
+          "v"
+        ],
+        "d": [
+          "ñ+"
+        ],
+        "e": [
+          "%zz="
+        ]
+      },
+      {
+        "u": [
+          "x"
+        ]
+      }
+    ],
+    "uris": [
+      "http://a.test/z%20w/%C3%B1?q=%C3%A1%20b&c=%25zz#f",
+      "http://b.test/k",
+      "http://a.test/x/b/",
+      "http://a.test/c",
+      null,
+      "http://a.test/x?q",
+      "https://ñandú.test/b[1]%7B2%7D%7C%60%5E%22%3C%3E'",
+      "http://a.test:8080/x/y",
+      "http://a.test/x",
+      "http://u:p@a.test/y",
+      "http://a.test/~user/%C3%B1",
+      "http://a.test/y",
+      "http://127.0.0.1:99/%E3%80%80z",
+      "http://a.test/%2f%5b%C3%B1%C3zz%e9%5c%20~A%0a%25%2b",
+      "http://a.test/x?a=%C3%B1&b=%2f%e9%25zzA",
+      null,
+      "http://a.test/c",
+      "http://a.test/a/?q",
+      "http://a.test/%E2%82%AC%F0%9F%8E%B5%ed%a0%80%c2%80%E2%80%8B%E2%80%AE",
+      "http://a.test/%EF%BB%BFa%E2%80%8Bb%C2%AD",
+      "http://a.test/a../b%2F../c",
+      "http://a.test/%ef%bf%bf%ee%80%80"
+    ],
+    "letras": [
+      [
+        "[00:01.00] uno dos tres\r\n[00:05.50][00:20.00] cuatro cinco\r\n[00:06.00](coro coro coro)\n[02:59.00] ultima\n[03:00.10]\n",
+        false,
+        [
+          0,
+          0,
+          2,
+          0
+        ]
+      ],
+      [
+        "[00:01.00] uno dos tres\r\n[00:05.50][00:20.00] cuatro cinco\r\n[00:06.00](coro coro coro)\n[02:59.00] ultima\n[03:00.10]\n",
+        false,
+        [
+          0,
+          0,
+          1,
+          0
+        ]
+      ],
+      [
+        "texto\nplano",
+        false,
+        [
+          0
+        ]
+      ],
+      [
+        "[00:01.00] uno dos tres\r\n[00:05.50][00:20.00] cuatro cinco\r\n[00:06.00](coro coro coro)\n[02:59.00] ultima\n[03:00.10]\n",
+        false,
+        [
+          0
+        ]
+      ],
+      [
+        null,
+        true,
+        []
+      ],
+      [
+        null,
+        true,
+        []
+      ],
+      [
+        "cero",
+        false,
+        [
+          0,
+          0
+        ]
+      ],
+      [
+        "[00:01.00] uno dos tres\n[00:05.50] cuatro cinco\n[01:00.00] final",
+        false,
+        [
+          0,
+          0
+        ]
+      ],
+      [
+        null,
+        null,
+        [
+          0
+        ]
+      ],
+      [
+        null,
+        null,
+        [
+          0
+        ]
+      ],
+      [
+        "[00:01] a\nmal\n[00:02.5]b [00:03.10] c\n [0:1.2] no\n[100:00.00] tarde",
+        false,
+        [
+          1
+        ]
+      ],
+      [
+        "[00:01] a\nmal\n[00:02.5]b [00:03.10] c\n [0:1.2] no\n[100:00.00] tarde",
+        false,
+        [
+          0
+        ]
+      ]
+    ],
+    "indice": {
+      "Updated": "2026-12-28T14:31:20.3224256Z",
+      "Files": [
+        {
+          "Path": "A.flac",
+          "Url": "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F4/content",
+          "Web": "https://onedrive.live.com/?id=F4"
+        },
+        {
+          "Path": "aDisco\\Zeta.opus",
+          "Url": "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F7/content",
+          "Web": "https://onedrive.live.com/?id=F7"
+        },
+        {
+          "Path": "b.mp3",
+          "Url": "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F1/content",
+          "Web": "https://onedrive.live.com/?id=F1"
+        },
+        {
+          "Path": "Disco_ 1\\01.lrc",
+          "Url": "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F6/content",
+          "Web": "https://onedrive.live.com/?id=F6"
+        },
+        {
+          "Path": "Disco_ 1\\01.m4a",
+          "Url": "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F5/content",
+          "Web": "https://onedrive.live.com/?id=F5"
+        },
+        {
+          "Path": "folder.jpg",
+          "Url": "https://my.microsoftpersonalcontent.com/_api/v2.0/directo/F2",
+          "Web": "https://onedrive.live.com/?id=F2"
+        }
+      ],
+      "Folders": {
+        "": "https://onedrive.live.com/?id=R",
+        "Disco_ 1": "https://onedrive.live.com/?id=D1",
+        "aDisco": "https://onedrive.live.com/?id=D2"
+      },
+      "Delta": "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/delta?token=t1"
+    },
+    "listados": [
+      [
+        "https://drive.google.com/drive/folders/CARPETA_FALSA_01?resourcekey=clave-1&usp=sharing",
+        {
+          "files": [
+            [
+              "01 Tema & Coro.mp3",
+              "https://drive.usercontent.google.com/download?id=ARCHIVO_FALSO_01&export=download&confirm=t",
+              "https://drive.google.com/file/d/ARCHIVO_FALSO_01/view"
+            ],
+            [
+              "Disco_ Uno_Dos\\Ñ.flac",
+              "https://drive.usercontent.google.com/download?id=ARCHIVO_FALSO_04&export=download&confirm=t",
+              "https://drive.google.com/file/d/ARCHIVO_FALSO_04/view"
+            ],
+            [
+              "Disco_ Uno_Dos\\Ñ.lrc",
+              "https://drive.usercontent.google.com/download?id=ARCHIVO_FALSO_06&export=download&confirm=t",
+              "https://drive.google.com/file/d/ARCHIVO_FALSO_06/view"
+            ],
+            [
+              "folder.JPG",
+              "https://drive.usercontent.google.com/download?id=ARCHIVO_FALSO_03&export=download&confirm=t",
+              "https://drive.google.com/file/d/ARCHIVO_FALSO_03/view"
+            ],
+            [
+              "Piña.FLAC",
+              "https://drive.usercontent.google.com/download?id=ARCHIVO_FALSO_05&export=download&confirm=t",
+              "https://drive.google.com/file/d/ARCHIVO_FALSO_05/view"
+            ]
+          ],
+          "folders": {
+            "": "https://drive.google.com/drive/folders/CARPETA_FALSA_01",
+            "Disco_ Uno_Dos": "https://drive.google.com/drive/folders/SUBCARPETA_FALSA"
+          },
+          "delta": null
+        },
+        [
+          "GET https://drive.google.com/embeddedfolderview?id=CARPETA_FALSA_01&resourcekey=clave-1\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET https://drive.google.com/embeddedfolderview?id=SUBCARPETA_FALSA&resourcekey=k2\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "https://drive.google.com/drive/folders/CARPETA_PRIVADA_1",
+        "Drive no deja ver la carpeta: compártela como «Cualquier persona con el enlace»",
+        [
+          "GET https://drive.google.com/embeddedfolderview?id=CARPETA_PRIVADA_1\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "https://drive.google.com/open?id=CARPETA_ACCESO_1",
+        "Drive no deja ver la carpeta: compártela como «Cualquier persona con el enlace»",
+        [
+          "GET https://drive.google.com/embeddedfolderview?id=CARPETA_ACCESO_1\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "https://drive.google.com/drive/u/0/folders/CARPETA_VACIA_01",
+        "No se ve ningún archivo: comprueba que la carpeta está compartida como «Cualquier persona con el enlace» y que tiene música",
+        [
+          "GET https://drive.google.com/embeddedfolderview?id=CARPETA_VACIA_01\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "https://drive.google.com/file/d/SUELTO_FALSO_01/view",
+        {
+          "files": [
+            [
+              "Canción suelta.mp3",
+              "https://drive.usercontent.google.com/download?id=SUELTO_FALSO_01&export=download&confirm=t",
+              "https://drive.google.com/file/d/SUELTO_FALSO_01/view"
+            ]
+          ],
+          "folders": {},
+          "delta": null
+        },
+        [
+          "HEAD https://drive.usercontent.google.com/download?id=SUELTO_FALSO_01&export=download&confirm=t\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "https://drive.google.com/uc?export=download&id=SUELTO_FALSO_02",
+        "Drive no deja ver la carpeta: compártela como «Cualquier persona con el enlace»",
+        [
+          "GET https://drive.google.com/embeddedfolderview?id=SUELTO_FALSO_02\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "http://musica.test/m%C3%BAsica/",
+        {
+          "files": [
+            [
+              "Disco Uno\\01.flac",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac"
+            ],
+            [
+              "Disco Uno\\cover.PNG",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/cover.PNG",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/cover.PNG"
+            ],
+            [
+              "Disco Uno\\CD2\\uno.m4a",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.m4a",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.m4a"
+            ],
+            [
+              "Disco Uno\\CD2\\uno.lrc",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.lrc",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.lrc"
+            ],
+            [
+              "suelta & más.mp3",
+              "http://musica.test/m%C3%BAsica/suelta%20%26%20m%C3%A1s.mp3",
+              "http://musica.test/m%C3%BAsica/suelta%20%26%20m%C3%A1s.mp3"
+            ],
+            [
+              "tilde á.ogg",
+              "http://musica.test/m%C3%BAsica/tilde%20%C3%A1.ogg",
+              "http://musica.test/m%C3%BAsica/tilde%20%C3%A1.ogg"
+            ],
+            [
+              "raiz.wav",
+              "http://musica.test/m%C3%BAsica/raiz.wav",
+              "http://musica.test/m%C3%BAsica/raiz.wav"
+            ],
+            [
+              "a&b.mp3",
+              "http://musica.test/m%C3%BAsica/a&b.mp3",
+              "http://musica.test/m%C3%BAsica/a&b.mp3"
+            ],
+            [
+              "bueno.mp3",
+              "http://musica.test/m%C3%BAsica/bueno.mp3",
+              "http://musica.test/m%C3%BAsica/bueno.mp3"
+            ]
+          ],
+          "folders": {
+            "": "http://musica.test/m%C3%BAsica/",
+            "Disco Uno": "http://musica.test/m%C3%BAsica/Disco%20Uno/",
+            "Disco Uno\\CD2": "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/"
+          },
+          "delta": null
+        },
+        [
+          "GET http://musica.test/m%C3%BAsica/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET http://musica.test/m%C3%BAsica/Disco%20Uno/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "http://musica.test/música/",
+        {
+          "files": [
+            [
+              "Disco Uno\\01.flac",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac"
+            ],
+            [
+              "Disco Uno\\cover.PNG",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/cover.PNG",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/cover.PNG"
+            ],
+            [
+              "Disco Uno\\CD2\\uno.m4a",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.m4a",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.m4a"
+            ],
+            [
+              "Disco Uno\\CD2\\uno.lrc",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.lrc",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.lrc"
+            ],
+            [
+              "suelta & más.mp3",
+              "http://musica.test/m%C3%BAsica/suelta%20%26%20m%C3%A1s.mp3",
+              "http://musica.test/m%C3%BAsica/suelta%20%26%20m%C3%A1s.mp3"
+            ],
+            [
+              "tilde á.ogg",
+              "http://musica.test/m%C3%BAsica/tilde%20%C3%A1.ogg",
+              "http://musica.test/m%C3%BAsica/tilde%20%C3%A1.ogg"
+            ],
+            [
+              "raiz.wav",
+              "http://musica.test/m%C3%BAsica/raiz.wav",
+              "http://musica.test/m%C3%BAsica/raiz.wav"
+            ],
+            [
+              "a&b.mp3",
+              "http://musica.test/m%C3%BAsica/a&b.mp3",
+              "http://musica.test/m%C3%BAsica/a&b.mp3"
+            ],
+            [
+              "bueno.mp3",
+              "http://musica.test/m%C3%BAsica/bueno.mp3",
+              "http://musica.test/m%C3%BAsica/bueno.mp3"
+            ]
+          ],
+          "folders": {
+            "": "http://musica.test/m%C3%BAsica/",
+            "Disco Uno": "http://musica.test/m%C3%BAsica/Disco%20Uno/",
+            "Disco Uno\\CD2": "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/"
+          },
+          "delta": null
+        },
+        [
+          "GET http://musica.test/m%C3%BAsica/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET http://musica.test/m%C3%BAsica/Disco%20Uno/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "http://musica.test/m%C3%BAsica/Disco%20Uno/",
+        {
+          "files": [
+            [
+              "01.flac",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac"
+            ],
+            [
+              "cover.PNG",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/cover.PNG",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/cover.PNG"
+            ],
+            [
+              "CD2\\uno.m4a",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.m4a",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.m4a"
+            ],
+            [
+              "CD2\\uno.lrc",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.lrc",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/uno.lrc"
+            ]
+          ],
+          "folders": {
+            "": "http://musica.test/m%C3%BAsica/Disco%20Uno/",
+            "CD2": "http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/"
+          },
+          "delta": null
+        },
+        [
+          "GET http://musica.test/m%C3%BAsica/Disco%20Uno/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET http://musica.test/m%C3%BAsica/Disco%20Uno/CD2/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac",
+        {
+          "files": [
+            [
+              "01.flac",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac",
+              "http://musica.test/m%C3%BAsica/Disco%20Uno/01.flac"
+            ]
+          ],
+          "folders": {},
+          "delta": null
+        },
+        []
+      ],
+      [
+        "http://musica.test/soloimagenes/",
+        "En esa dirección no hay ninguna canción (solo otros archivos)",
+        [
+          "GET http://musica.test/soloimagenes/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "http://musica.test/nada/",
+        "En esa dirección no hay archivos de audio que Echoplex pueda leer",
+        [
+          "GET http://musica.test/nada/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "http://musica.test/radio",
+        {
+          "files": [
+            [
+              "En directo.mp3",
+              "http://musica.test/radio",
+              "http://musica.test/radio"
+            ]
+          ],
+          "folders": {},
+          "delta": null
+        },
+        [
+          "GET http://musica.test/radio\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "http://musica.test/roto/",
+        "ERROR",
+        [
+          "GET http://musica.test/roto/\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "hola",
+        "Eso no es una dirección web (tiene que empezar por http:// o https://)",
+        []
+      ],
+      [
+        "https://1drv.ms/f/c/falso/enlace-falso?e=abc",
+        {
+          "files": [
+            [
+              "A.flac",
+              "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F4/content",
+              "https://onedrive.live.com/?id=F4"
+            ],
+            [
+              "aDisco\\Zeta.opus",
+              "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F7/content",
+              "https://onedrive.live.com/?id=F7"
+            ],
+            [
+              "b.mp3",
+              "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F1/content",
+              "https://onedrive.live.com/?id=F1"
+            ],
+            [
+              "Disco_ 1\\01.lrc",
+              "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F6/content",
+              "https://onedrive.live.com/?id=F6"
+            ],
+            [
+              "Disco_ 1\\01.m4a",
+              "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F5/content",
+              "https://onedrive.live.com/?id=F5"
+            ],
+            [
+              "folder.jpg",
+              "https://my.microsoftpersonalcontent.com/_api/v2.0/directo/F2",
+              "https://onedrive.live.com/?id=F2"
+            ]
+          ],
+          "folders": {
+            "": "https://onedrive.live.com/?id=R",
+            "Disco_ 1": "https://onedrive.live.com/?id=D1",
+            "aDisco": "https://onedrive.live.com/?id=D2"
+          },
+          "delta": "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/delta?token=t1"
+        },
+        [
+          "POST https://api-badgerp.svc.ms/v1.0/token\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nContent-Type: application/json; charset=utf-8\n\n{\"appId\":\"5cbed6ac-a083-4e14-b191-b4ba07653de2\"}",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9lbmxhY2UtZmFsc28_ZT1hYmM/driveitem?$select=id\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso\nPrefer: autoredeem",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9lbmxhY2UtZmFsc28_ZT1hYmM/driveitem\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/delta?token=latest\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/children?$top=999\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/D1/children?$top=999\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/D2/children?$top=999\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/R!1/children?$top=999&$skiptoken=2\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso"
+        ]
+      ],
+      [
+        "https://1drv.ms/u/c/falso/archivo",
+        {
+          "files": [
+            [
+              "Suelta ñ.mp3",
+              "https://my.microsoftpersonalcontent.com/_api/v2.0/drives/DRV/items/F9/content",
+              "https://onedrive.live.com/?id=F9"
+            ]
+          ],
+          "folders": {},
+          "delta": null
+        },
+        [
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL3UvYy9mYWxzby9hcmNoaXZv/driveitem?$select=id\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso\nPrefer: autoredeem",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL3UvYy9mYWxzby9hcmNoaXZv/driveitem\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso"
+        ]
+      ],
+      [
+        "https://1drv.ms/f/c/falso/privado",
+        "OneDrive no deja ver la carpeta: compártela como «Cualquier persona con el enlace» y pega el enlace de «Copiar vínculo»",
+        [
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9wcml2YWRv/driveitem?$select=id\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso\nPrefer: autoredeem",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9wcml2YWRv/driveitem\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso",
+          "GET https://my.microsoftpersonalcontent.com/_api/v2.0/shares/u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy9mYWxzby9wcml2YWRv/driveitem\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)\nAuthorization: Badger permiso-falso"
+        ]
+      ]
+    ],
+    "onedrive": {
+      "Token": "permiso-falso",
+      "Expires": "2098-12-31T23:00:00Z",
+      "Redeemed": [
+        "https://1drv.ms/f/c/falso/enlace-falso?e=abc",
+        "https://1drv.ms/u/c/falso/archivo"
+      ]
+    },
+    "caratulas": [
+      [
+        "Grupo Falso",
+        "Disco Uno",
+        "x",
+        "https://img.test/bien.jpg",
+        [
+          "GET https://api.deezer.com/search/album?q=artist%3A%22Grupo%20Falso%22%20album%3A%22Disco%20Uno%22&limit=15\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "Grupo Falso",
+        "Disco Dos",
+        "x",
+        "https://img.test/a/512x512bb.jpg",
+        [
+          "GET https://api.deezer.com/search/album?q=artist%3A%22Grupo%20Falso%22%20album%3A%22Disco%20Dos%22&limit=15\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET https://api.deezer.com/search/album?q=Grupo%20Falso%20Disco%20Dos&limit=15\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET https://itunes.apple.com/search?term=Grupo%20Falso%20Disco%20Dos&entity=album&limit=15\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "Grupo Falso",
+        "",
+        "Sencillo",
+        "https://img.test/s.jpg",
+        [
+          "GET https://api.deezer.com/search/track?q=Grupo%20Falso%20Sencillo&limit=15\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "Grupo Falso",
+        "Saturado",
+        "x",
+        null,
+        [
+          "GET https://api.deezer.com/search/album?q=artist%3A%22Grupo%20Falso%22%20album%3A%22Saturado%22&limit=15\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET https://api.deezer.com/search/album?q=Grupo%20Falso%20Saturado&limit=15\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET https://itunes.apple.com/search?term=Grupo%20Falso%20Saturado&entity=album&limit=15\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        " grupo FALSO ",
+        "disco uno",
+        "",
+        "https://img.test/bien.jpg",
+        []
+      ]
+    ],
+    "caratulas_log": [
+      "Carátula de «Disco Uno» de Grupo Falso encontrada en Deezer",
+      "Carátula de «Disco Dos» de Grupo Falso encontrada en iTunes",
+      "Carátula de «Sencillo» de Grupo Falso encontrada en Deezer",
+      "No se pudo consultar la carátula de «Saturado» de Grupo Falso: se probará otra vez"
+    ],
+    "caratulas_archivo": {
+      "grupo falso|disco uno": {
+        "artist": "Grupo Falso",
+        "album": "Disco Uno",
+        "url": "https://img.test/bien.jpg",
+        "source": "Deezer",
+        "checked": "2026-12-28T14:31:20.5637372Z"
+      },
+      "grupo falso|disco dos": {
+        "artist": "Grupo Falso",
+        "album": "Disco Dos",
+        "url": "https://img.test/a/512x512bb.jpg",
+        "source": "iTunes",
+        "checked": "2026-12-28T14:31:21.5009411Z"
+      },
+      "grupo falso|#sencillo": {
+        "artist": "Grupo Falso",
+        "album": "Sencillo",
+        "url": "https://img.test/s.jpg",
+        "source": "Deezer",
+        "checked": "2026-12-28T14:31:21.8311224Z"
+      }
+    },
+    "letra": [
+      "[00:01.00] uno dos tres\r\n[00:05.50][00:20.00] cuatro cinco\r\n[00:06.00](coro coro coro)\n[02:59.00] ultima\n[03:00.10]\n",
+      false,
+      null,
+      false,
+      [
+        "GET https://lrclib.net/api/get?artist_name=Grupo%20Falso&track_name=Tema%20Falso&album_name=Disco%20Uno&duration=180\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+        "GET https://lrclib.net/api/search?q=Tema%20Falso%20Disco%20Uno\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+        "GET https://lrclib.net/api/search?track_name=Tema%20Falso\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+        "GET https://lrclib.net/api/search?track_name=Tema%20Falso&album_name=Disco%20Uno\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+        "GET https://lrclib.net/api/search?track_name=Tema%20Falso&artist_name=Grupo%20Falso\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+        "GET https://lrclib.net/api/search?track_name=Tema%20Falso&artist_name=Grupo%20Falso&album_name=Disco%20Uno\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+      ],
+      [
+        [
+          "D27307C6C22A0BB67D16.lrc",
+          "[00:01.00] uno dos tres\r\n[00:05.50][00:20.00] cuatro cinco\r\n[00:06.00](coro coro coro)\n[02:59.00] ultima\n[03:00.10]\n"
+        ]
+      ]
+    ],
+    "bpm": [
+      [
+        "Tema Falso",
+        122,
+        [
+          "GET https://api.deezer.com/search?limit=15&q=Grupo%20Falso%20Tema%20Falso\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET https://api.deezer.com/track/12\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)",
+          "GET https://api.deezer.com/track/11\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "Nada",
+        0,
+        [
+          "GET https://api.deezer.com/search?limit=15&q=Grupo%20Falso%20Nada\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "Cuota",
+        null,
+        [
+          "GET https://api.deezer.com/search?limit=15&q=Grupo%20Falso%20Cuota\nUser-Agent: Echoplex/2.0.5 (+https://github.com/Reyes-gh/echoplex)"
+        ]
+      ],
+      [
+        "¿?",
+        0,
+        []
+      ]
+    ],
+    "escuchas": [
+      {
+        "Artist": "Grupo Falso feat. Nadie",
+        "Track": "Tema Falso",
+        "Album": "Disco Uno",
+        "AlbumArtist": "Varios Falsos",
+        "Duration": 180,
+        "TrackNumber": 3,
+        "PlayedAt": 1700000000
+      },
+      {
+        "Artist": "Otro",
+        "Track": "Ñ & Ü + ~*'()!",
+        "Album": "",
+        "AlbumArtist": "",
+        "Duration": 0,
+        "TrackNumber": 0,
+        "PlayedAt": 1700000300
+      }
+    ],
+    "firma": "1d3a1531f97e8e3f946c84b5322bd842",
+    "envios": [
+      "POST https://ws.audioscrobbler.com/2.0/\nUser-Agent: Echoplex/2.0.5\nContent-Type: application/x-www-form-urlencoded\n\nalbumArtist%5B0%5D=Varios+Falsos&album%5B0%5D=Disco+Uno&api_key=clave&artist%5B0%5D=Grupo+Falso+feat.+Nadie&artist%5B1%5D=Otro&duration%5B0%5D=180&method=track.scrobble&sk=sesion&timestamp%5B0%5D=1700000000&timestamp%5B1%5D=1700000300&trackNumber%5B0%5D=3&track%5B0%5D=Tema+Falso&track%5B1%5D=%C3%91+%26+%C3%9C+%2B+~%2A%27%28%29%21&api_sig=b0c0543dc227400a635d2479eb47898b&format=json",
+      "POST https://api.listenbrainz.org/1/submit-listens\nUser-Agent: Echoplex/2.0.5\nAuthorization: Token ficha\nContent-Type: application/json; charset=utf-8\n\n{\"listen_type\":\"import\",\"payload\":[{\"listened_at\":1700000000,\"track_metadata\":{\"artist_name\":\"Grupo Falso feat. Nadie\",\"track_name\":\"Tema Falso\",\"release_name\":\"Disco Uno\",\"additional_info\":{\"media_player\":\"Echoplex\",\"submission_client\":\"Echoplex\",\"submission_client_version\":\"2.0.5\",\"duration_ms\":180000,\"tracknumber\":3,\"release_artist_name\":\"Varios Falsos\"}}},{\"listened_at\":1700000300,\"track_metadata\":{\"artist_name\":\"Otro\",\"track_name\":\"\\u00D1 \\u0026 \\u00DC \\u002B ~*\\u0027()!\",\"additional_info\":{\"media_player\":\"Echoplex\",\"submission_client\":\"Echoplex\",\"submission_client_version\":\"2.0.5\"}}}]}"
+    ],
+    "cola": {
+      "LastFm": [],
+      "ListenBrainz": []
+    },
+    "ahora": [
+      "POST https://api.listenbrainz.org/1/submit-listens\nUser-Agent: Echoplex/2.0.5\nAuthorization: Token ficha\nContent-Type: application/json; charset=utf-8\n\n{\"listen_type\":\"playing_now\",\"payload\":[{\"track_metadata\":{\"artist_name\":\"Grupo Falso feat. Nadie\",\"track_name\":\"Tema Falso\",\"release_name\":\"Disco Uno\",\"additional_info\":{\"media_player\":\"Echoplex\",\"submission_client\":\"Echoplex\",\"submission_client_version\":\"2.0.5\",\"duration_ms\":180000,\"tracknumber\":3,\"release_artist_name\":\"Varios Falsos\"}}}]}",
+      "POST https://ws.audioscrobbler.com/2.0/\nUser-Agent: Echoplex/2.0.5\nContent-Type: application/x-www-form-urlencoded\n\nalbum=Disco+Uno&albumArtist=Varios+Falsos&api_key=clave&artist=Grupo+Falso+feat.+Nadie&duration=180&method=track.updateNowPlaying&sk=sesion&track=Tema+Falso&api_sig=8c7e95b6fb2924b0e959f1cdc1afc72d&format=json"
+    ],
+    "resultados": [
+      [
+        200,
+        "{}",
+        "Ok"
+      ],
+      [
+        200,
+        "{\"error\":9}",
+        "AuthLost"
+      ],
+      [
+        200,
+        "{\"error\":11}",
+        "Retry"
+      ],
+      [
+        400,
+        "{\"error\":6,\"message\":\"m\"}",
+        "Rejected"
+      ],
+      [
+        500,
+        "x",
+        "Retry"
+      ],
+      [
+        403,
+        "",
+        "Retry"
+      ],
+      [
+        404,
+        "",
+        "Rejected"
+      ]
+    ],
+    "discord": [
+      {
+        "cmd": "SET_ACTIVITY",
+        "args": {
+          "pid": 37352,
+          "activity": {
+            "type": 2,
+            "status_display_type": 1,
+            "details": "Tema Falso",
+            "state": "Grupo Falso feat. Nadie",
+            "timestamps": {
+              "start": 1000,
+              "end": 181000
+            },
+            "assets": {
+              "large_image": "https://img.test/bien.jpg",
+              "large_text": "Disco Uno",
+              "small_image": "https://raw.githubusercontent.com/Reyes-gh/echoplex/main/Assets/discord-playing.png",
+              "small_text": "Reproduciendo"
+            },
+            "buttons": [
+              {
+                "label": "Buscar en YouTube",
+                "url": "https://www.youtube.com/results?search_query=Grupo%20Falso%20feat.%20Nadie%20Tema%20Falso"
+              }
+            ]
+          }
+        },
+        "nonce": "7aa85a18-b180-4510-a50b-0f083f861f71"
+      },
+      {
+        "cmd": "SET_ACTIVITY",
+        "args": {
+          "pid": 37352,
+          "activity": {
+            "type": 2,
+            "status_display_type": 2,
+            "details": "Tema Falso",
+            "state": "Grupo Falso feat. Nadie",
+            "assets": {
+              "large_image": "https://img.test/bien.jpg",
+              "large_text": "Disco Uno",
+              "small_image": "https://raw.githubusercontent.com/Reyes-gh/echoplex/main/Assets/discord-paused.png",
+              "small_text": "En pausa"
+            },
+            "buttons": [
+              {
+                "label": "Buscar en YouTube",
+                "url": "https://www.youtube.com/results?search_query=Grupo%20Falso%20feat.%20Nadie%20Tema%20Falso"
+              }
+            ]
+          }
+        },
+        "nonce": "a4117a64-9ac6-4153-9c4a-548353910a22"
+      },
+      {
+        "cmd": "SET_ACTIVITY",
+        "args": {
+          "pid": 37352,
+          "activity": {
+            "type": 2,
+            "status_display_type": 2,
+            "details": "Ñ⠀",
+            "timestamps": {
+              "start": 1000
+            },
+            "assets": {
+              "large_image": "https://raw.githubusercontent.com/Reyes-gh/echoplex/main/Assets/echoplex-logo-light.png"
+            },
+            "buttons": [
+              {
+                "label": "Buscar en YouTube",
+                "url": "https://www.youtube.com/results?search_query=%C3%91"
+              }
+            ]
+          }
+        },
+        "nonce": "be811072-6e5b-460e-adb0-3718fe9a2d8a"
+      },
+      {
+        "cmd": "SET_ACTIVITY",
+        "args": {
+          "pid": 37352,
+          "activity": {
+            "type": 2,
+            "details": "b⠀",
+            "state": "Otro",
+            "timestamps": {
+              "start": 1000,
+              "end": 6000
+            },
+            "assets": {
+              "large_image": "https://raw.githubusercontent.com/Reyes-gh/echoplex/main/Assets/echoplex-logo-light.png",
+              "large_text": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz…",
+              "small_image": "https://raw.githubusercontent.com/Reyes-gh/echoplex/main/Assets/discord-playing.png",
+              "small_text": "Reproduciendo"
+            }
+          }
+        },
+        "nonce": "aba1d9cf-7bc4-4e76-955c-f6cd512d1598"
+      }
+    ]
+  }
+}
