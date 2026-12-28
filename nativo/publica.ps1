@@ -31,11 +31,19 @@ New-Item -ItemType Directory $out | Out-Null
 $exe = Join-Path $out 'Echoplex.exe'
 $dll = Join-Path $out 'Echoplex.dll'
 Copy-Item (Join-Path $destino 'release\Echoplex.exe') $exe
-Add-Type -OutputAssembly $dll -TypeDefinition @"
+# con el PowerShell de Windows (5.1) aunque esto lo ejecute el 7, como en GitHub: el 7 la crea sin el número de versión.
+# Con sus propios módulos: heredaría los del 7, que no le sirven.
+$crea = @"
+`$ProgressPreference = 'SilentlyContinue'
+`$env:PSModulePath = "`$PSHOME\Modules"
+Add-Type -OutputAssembly '$($dll.Replace("'", "''"))' -TypeDefinition '
 [assembly: System.Reflection.AssemblyTitle("Echoplex")]
 [assembly: System.Reflection.AssemblyVersion("$version.0")]
 [assembly: System.Reflection.AssemblyFileVersion("$version.0")]
+'
 "@
+& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($crea)))
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dll)) { throw 'No se pudo crear Echoplex.dll' }
 
 # lo mismo que comprueba el actualizador: sin esto se publicaría algo que nadie puede instalar
 foreach ($f in $exe, $dll) {
