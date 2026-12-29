@@ -51,7 +51,7 @@ pub struct Ventana {
     /// Copia de lo pintado, para las pruebas.
     pub captura: Option<Vec<u8>>, pub quiero_captura: bool, pub ultima_zona: Rect,
     /// Lo mínimo que puede medir, en puntos.
-    pub minimo: (f32, f32), pub(crate) pendiente: Option<Rect>, pub(crate) hondo: u8, pub(crate) corridos: Vec<Id>, fallos: crate::tarjeta::Fallos, /** lo que tardó el último fotograma, si fue demasiado */ atasco: Option<f64>,
+    pub minimo: (f32, f32), pub(crate) pendiente: Option<Rect>, pub(crate) hondo: u8, pub(crate) corridos: Vec<Id>, fallos: crate::tarjeta::Fallos, /** lo que tardó el último fotograma (ms) */ cuesta: f64,
 }
 
 /// Falla demasiado: hasta cerrar el programa, con el procesador.
@@ -76,7 +76,7 @@ impl Ventana {
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(recibe), hInstance: hi.into(), lpszClassName: clase, hbrBackground: HBRUSH::default(), hCursor: LoadCursorW(None, IDC_ARROW)?, style: CS_DBLCLKS, ..Default::default() });
         let ex = if activa { WINDOW_EX_STYLE(0) } else { WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW }; let hwnd = CreateWindowExW(ex, clase, &HSTRING::from(titulo), estilo, sitio.0, sitio.1, sitio.2, sitio.3, None, None, Some(hi.into()), None)?;
         let mut a = Arbol::nuevo(); let raiz = monta(&mut a); let mut r = RECT::default(); GetClientRect(hwnd, &mut r)?;
-        let v = Ventana { hwnd, a, raiz, cajas: Default::default(), bajado: HashMap::new(), escala: GetDpiForWindow(hwnd).max(96) as f32 / 96.0, zoom: 1.0, repasado: 0, repasados: 0, tam: (r.right as u32, r.bottom as u32), letras: Rc::new(Letras::nuevas()?), album: Album::nuevo(bytes, hwnd)?, propios: Default::default(), f2d: D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?, g: None, encima: vec![], pulsado: None, dedo: Default::default(), atendido: false, arrastre: None, sobre: vec![], clic: Default::default(), foco: None, con_teclado: activa, editores: Default::default(), citas: vec![], fila_en: None, bajados: vec![], globos: vec![], taller: Default::default(), gestos: Default::default(), capas: Default::default(), ayuda: None, ayuda_cerrada: -1e9, menu_en: None, resaltado: None, espera_menu: { let mut n = 400u32; let _ = SystemParametersInfoW(SPI_GETMENUSHOWDELAY, 0, Some(&mut n as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)); n as f64 }, a_oscuras: false, programa: Some(programa), visible: true, apartada: false, sombras: Default::default(), pinceles: Default::default(), tiempos: [0.0; 3], toca: None, periodo: periodo(hwnd), reloj: std::time::Instant::now(), captura: None, quiero_captura: false, ultima_zona: Rect::default() , minimo: (0.0, 0.0), pendiente: None, hondo: 0, corridos: vec![], fallos: Default::default(), atasco: None};
+        let v = Ventana { hwnd, a, raiz, cajas: Default::default(), bajado: HashMap::new(), escala: GetDpiForWindow(hwnd).max(96) as f32 / 96.0, zoom: 1.0, repasado: 0, repasados: 0, tam: (r.right as u32, r.bottom as u32), letras: Rc::new(Letras::nuevas()?), album: Album::nuevo(bytes, hwnd)?, propios: Default::default(), f2d: D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?, g: None, encima: vec![], pulsado: None, dedo: Default::default(), atendido: false, arrastre: None, sobre: vec![], clic: Default::default(), foco: None, con_teclado: activa, editores: Default::default(), citas: vec![], fila_en: None, bajados: vec![], globos: vec![], taller: Default::default(), gestos: Default::default(), capas: Default::default(), ayuda: None, ayuda_cerrada: -1e9, menu_en: None, resaltado: None, espera_menu: { let mut n = 400u32; let _ = SystemParametersInfoW(SPI_GETMENUSHOWDELAY, 0, Some(&mut n as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)); n as f64 }, a_oscuras: false, programa: Some(programa), visible: true, apartada: false, sombras: Default::default(), pinceles: Default::default(), tiempos: [0.0; 3], toca: None, periodo: periodo(hwnd), reloj: std::time::Instant::now(), captura: None, quiero_captura: false, ultima_zona: Rect::default() , minimo: (0.0, 0.0), pendiente: None, hondo: 0, corridos: vec![], fallos: Default::default(), cuesta: 0.0};
         let v = Rc::new(RefCell::new(v)); SetWindowLongPtrW(hwnd, GWLP_USERDATA, Rc::as_ptr(&v) as isize); VENTANAS.with(|l| l.borrow_mut().push(hwnd));
         // pintada antes de enseñarla: no se ve ningún hueco en blanco
         v.borrow_mut().pinta()?; if !activa { let _ = ShowWindow(hwnd, SW_SHOWNA); } Ok(v)
@@ -99,10 +99,9 @@ impl Ventana {
     /// Coloca y pinta lo que haya cambiado. Si no ha cambiado nada, no hace nada.
     pub fn pinta(&mut self) -> Result<()> {
         if !self.a_la_vista_ya() { return self.pinta_sueltas().inspect_err(|_| self.toca = Some(self.ahora() + 500.0)); } if self.tam.0 == 0 || self.tam.1 == 0 { return Ok(()); }
-        let r = self.pinta_ya();
-        let que = match (&r, self.atasco.take()) { (Ok(()), None) => return Ok(()), (Ok(()), Some(ms)) => format!("un fotograma de {ms:.0} ms"), (Err(e), _) => format!("error {:08x}", e.code().0) };
-        let con = self.con_que(); let cual = self.g.as_ref().map_or("?".into(), |g| crate::tarjeta::cual(&g.sc)); self.fallos.apunta(&format!("{con}: {que}. {cual}"));
-        let harta = con != "procesador" && self.fallos.otro(self.ahora()); if r.is_ok() && !harta { return Ok(()); }
+        let Err(e) = self.pinta_ya() else { return Ok(()) };
+        let con = self.con_que(); let cual = self.g.as_ref().map_or("?".into(), |g| crate::tarjeta::cual(&g.sc)); self.fallos.apunta(&format!("{con}: error {:08x}. {cual}", e.code().0));
+        let harta = con != "procesador" && self.fallos.otro(self.ahora());
         // desde cero; y si recién creada vuelve a fallar, o falla cada poco, sin ella
         self.suelta(); if !harta { match self.pinta_ya() { Ok(()) => return Ok(()), Err(e) => { self.fallos.apunta(&format!("{}: y otra vez, {:08x}", self.con_que(), e.code().0)); self.suelta(); } } }
         let antes = PROHIBIDA.swap(true, Relaxed); if !antes { self.fallos.apunta("se sigue con el procesador"); }
@@ -139,19 +138,19 @@ impl Ventana {
         // lo que mueven las animaciones: hay que repintar donde estaba y donde queda
         // han cambiado los datos: lo que ahora necesita otra plantilla (otra página, otra lista) se vuelve a crear
         if self.repasado != self.a.version() { let mut r = vec![self.raiz]; r.extend(self.globos.iter().map(|g| g.raiz)); for i in r { if self.a.vale(i) { self.a.repasa(i); } } self.repasado = self.a.version(); }
-        self.iguala_textos(); self.a.vigila(); self.a.de_golpe = false; let ahora = self.ahora(); let falta = self.a.avanza(ahora); let mut movidos = std::mem::take(&mut self.a.repinta); let mut suelta: Option<Rect> = None; let mas = |z: &mut Option<Rect>, r: Rect| { let r = r.corta(todo); if !r.vacio() { *z = Some(z.map_or(r, |z| z.une(r))); } };
-        movidos.retain(|i| self.a.vale(*i)); let aqui: Vec<bool> = movidos.iter().map(|i| self.globos.is_empty() || self.a.cima(*i) == self.raiz).collect(); for (id, _) in movidos.iter().zip(&aqui).filter(|x| *x.1) { if self.a.vale(*id) { mas(&mut suelta, match self.a.e(*id).pintada.get() { Some(r) => r, None => { let q = std::mem::take(&mut self.a.uno(*id).animado); self.a.mueve_a(*id); let r = self.a.huella(&self.cajas, *id); self.a.uno(*id).animado = q; self.a.mueve_a(*id); r } }); } }
+        self.iguala_textos(); self.a.vigila(); self.a.de_golpe = false; let ahora = self.ahora(); let falta = self.a.avanza(ahora); let mut movidos = std::mem::take(&mut self.a.repinta); let mut suelta: Vec<Rect> = vec![]; let mas = |z: &mut Vec<Rect>, r: Rect| { let r = r.corta(todo); if !r.vacio() && !z.iter().any(|q| q.une(r) == *q) { z.push(r); if z.len() > 24 { crate::luces::junta(z); } } };
+        movidos.retain(|i| self.a.vale(*i)); let detras = if self.g.is_some() { let d: ID2D1RenderTarget = self.g.as_ref().unwrap().dc.cast()?; self.pintor(&d, todo).detras() } else { vec![] }; let aqui: Vec<bool> = movidos.iter().map(|i| (self.globos.is_empty() || self.a.cima(*i) == self.raiz) && !detras.iter().any(|d| self.a.dentro(*i, *d))).collect(); for (id, _) in movidos.iter().zip(&aqui).filter(|x| *x.1) { if self.a.vale(*id) { mas(&mut suelta, match self.a.e(*id).pintada.get() { Some(r) => r, None => { let q = std::mem::take(&mut self.a.uno(*id).animado); self.a.mueve_a(*id); let r = self.a.huella(&self.cajas, *id); self.a.uno(*id).animado = q; self.a.mueve_a(*id); r } }); } }
         let mide = Mide(&self.letras, &self.album); let mut c = Colocador::nuevo(&mut self.a, &mide, self.escala); c.cajas = std::mem::take(&mut self.cajas); c.bajado = std::mem::take(&mut self.bajado); c.todo(self.raiz, w, h);
         let mut zona = c.zona; self.cajas = std::mem::take(&mut c.cajas); self.bajado = std::mem::take(&mut c.bajado); drop(c);
-        for (id, _) in movidos.iter().zip(&aqui).filter(|x| *x.1) { if self.a.vale(*id) { let r = self.a.huella(&self.cajas, *id); mas(&mut suelta, r); } } if let Some(s) = suelta { zona = Some(zona.map_or(s, |z: Rect| z.une(s))); }
+        for (id, _) in movidos.iter().zip(&aqui).filter(|x| *x.1) { if self.a.vale(*id) { let r = self.a.huella(&self.cajas, *id); mas(&mut suelta, r); } }
         if let Some(p) = self.pendiente.take() { zona = Some(zona.map_or(p, |z: Rect| z.une(p))); }
         // lo recién creado, medido o desplazado se avisa antes de pintar: lo que cambie el programa ya sale en este fotograma
-        if self.hondo < 4 && self.avisa_colocados() { self.pendiente = zona; self.a.repinta.extend(movidos); self.hondo += 1; let r = self.pinta_ya(); self.hondo -= 1; return r; }
+        if self.hondo < 4 && self.avisa_colocados() { self.pendiente = suelta.into_iter().chain(zona).reduce(|a, b| a.une(b)); self.a.repinta.extend(movidos); self.hondo += 1; let r = self.pinta_ya(); self.hondo -= 1; return r; }
         // una capa guardada vale mientras no cambie nada de dentro
         if !self.capas.borrow().is_empty() { let borroso = crate::anima::Canal::Mov(crate::anima::Mov::Borroso); let mut v = self.capas.borrow_mut(); if zona.is_some() { v.clear(); } v.retain(|id, _| self.a.vale(*id) && self.a.animado(*id, &borroso).is_some_and(|r| r > 0.0)); let p = self.propios.borrow(); for id in movidos.iter().chain(p.cosas.iter().filter(|x| x.1.toca.is_some_and(|t| t <= ahora + 0.5)).map(|x| x.0)) { let mut a = self.a.vale(*id).then(|| self.a.e(*id).padre).flatten(); while let Some(i) = a { v.remove(&i); a = self.a.e(i).padre; } } }
         // los que se dibujan solos: a los que les toca, y los que han dejado de verse
-        if let Some(s) = suelta { zona = Some(zona.map_or(s, |z: Rect| z.une(s))); }
-        let mut partes: Vec<Rect> = zona.into_iter().collect(); let mut luz: Option<(Id, Rect)> = None;
+        // (cada cosa que se mueve, por su lado: el reloj a la izquierda y la letra a la derecha no son la ventana entera)
+        let mut partes: Vec<Rect> = zona.into_iter().chain(suelta).collect(); let mut luz: Option<(Id, Rect)> = None;
         { let mut p = self.propios.borrow_mut(); p.ahora = ahora; p.cosas.retain(|id, _| self.a.vale(*id)); p.halos.retain(|id, _| self.a.vale(*id)); let delante = self.a.tapando(); for (id, p) in p.cosas.iter_mut() { let r = self.a.huella(&self.cajas, *id).corta(todo); if r.vacio() || delante.is_some_and(|d| !self.a.dentro(*id, d)) { p.esconde(); } else if p.toca.is_some_and(|t| t <= ahora + 0.5) { if luz.is_none() && matches!(p.que, Que::Aurora(_)) { luz = Some((*id, r)); } else { partes.push(r); } } } }
         let falta = match self.pinta_globos(ahora, &movidos)? { Some(f) => Some(falta.map_or(f, |x: f64| x.min(f))), None => falta };
         self.toca = falta.map(|f| ahora + if f <= 0.0 { self.periodo } else { f });
@@ -171,7 +170,7 @@ impl Ventana {
         }
         let t2 = reloj.elapsed().as_secs_f64() * 1e3; self.tiempos[1] = t2 - t1; let mut s: Vec<RECT> = pintado.iter().map(a_px).collect(); let p = if nueva { DXGI_PRESENT_PARAMETERS::default() } else { DXGI_PRESENT_PARAMETERS { DirtyRectsCount: s.len() as u32, pDirtyRects: s.as_mut_ptr(), ..Default::default() } };
         g.sc.Present1(if self.toca.is_some() { 1 } else { 0 }, DXGI_PRESENT(0), &p).ok()?; self.tiempos[2] = reloj.elapsed().as_secs_f64() * 1e3 - t2;
-        let ms = self.tiempos[1] + self.tiempos[2]; if !nueva && ms > crate::tarjeta::ATASCO && self.con_que() == "tarjeta" { self.atasco = Some(ms); } Ok(())
+        let ms = self.tiempos[1] + self.tiempos[2]; crate::anima::ha_costado(ms, !nueva); self.cuesta = ms; if !nueva && ms > crate::tarjeta::ATASCO && self.con_que() == "tarjeta" { self.fallos.apunta(&format!("un fotograma de {ms:.0} ms. {}", crate::tarjeta::cual(&self.g.as_ref().unwrap().sc))); } Ok(())
     } }
 
     /// Pinta esas partes y, si le toca, la zona de las luces. Lo del fotograma anterior también, que en este búfer no está. Dice qué ha pintado.
@@ -288,6 +287,8 @@ unsafe extern "system" fn recibe(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESU
             WM_KEYDOWN | WM_SYSKEYDOWN => { listo = v.tecla(w.0 as u32) && m == WM_KEYDOWN; pinta = true; }
             _ => match v.con(|p, v| p.mensaje(v, m, w, l)).flatten() { Some(r) => { let _ = v.pinta(); return LRESULT(r); } None => listo = false },
         }
+        // tardando en pintar, lo que se teclea o la rueda no esperan a un repintado cada uno: uno al final
+        if pinta && v.cuesta > 40.0 && matches!(m, WM_MOUSEMOVE | WM_MOUSEWHEEL | WM_KEYDOWN | WM_CHAR) && GetQueueStatus(QS_INPUT | QS_POSTMESSAGE) >> 16 != 0 { v.toca = Some(v.ahora()); pinta = false; }
         if pinta { let _ = v.pinta(); } if listo { return LRESULT(0); }
     } else if !p.is_null() && matches!(m, WM_SIZE | WM_SHOWWINDOW | WM_DPICHANGED | WM_ACTIVATE) && VENTANAS.with(|l| l.borrow().contains(&h)) { let _ = PostMessageW(Some(h), AL_DIA, WPARAM(0), LPARAM(0)); }
     if m == WM_DESTROY && VENTANAS.with(|l| l.borrow().contains(&h)) { SetWindowLongPtrW(h, GWLP_USERDATA, 0); if VENTANAS.with(|l| { let mut l = l.borrow_mut(); l.retain(|x| *x != h); l.is_empty() }) { PostQuitMessage(0); } return LRESULT(0); }

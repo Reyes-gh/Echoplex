@@ -110,7 +110,7 @@ impl Luces {
         a.corre(true, ahora);
         a.avanza(ahora);
         let r = a.pinta_con(dc, caja(&sitio), Some((&self.pinceles, 0.0, 0.0)));
-        x.toca = a.avanza(ahora).map(|t| ahora + if t > 20.0 { crate::anima::compas(ahora, t) } else { t });
+        x.toca = a.avanza(ahora).map(|t| ahora + if t > 20.0 { crate::anima::adorno(ahora, t) } else { t });
         dc.PopAxisAlignedClip();
         r
     } }

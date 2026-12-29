@@ -29,6 +29,22 @@ pub(crate) fn compas(ahora: f64, paso: f64) -> f64 {
     const T: f64 = 1000.0 / 30.0;
     let t = (((ahora + 1.0) / paso).floor() + 1.0) * paso; let t = (t / T - 0.01).ceil() * T; t - ahora
 }
+thread_local! {
+    /// Cada cuánto se mueve el adorno (ms) si el equipo no da para más, lo que cuesta pintarlo y si se acaba de pintar.
+    static ADORNO: std::cell::Cell<(f64, f64, bool)> = const { std::cell::Cell::new((0.0, 0.0, false)) };
+}
+/// Lo que se mueve despacio y sin parar (luces, fondos): a su paso, o más de tarde en tarde si no da tiempo.
+pub(crate) fn paso_de(paso: f64) -> f64 { if paso > 0.0 { paso.max(ADORNO.get().0) } else { paso } }
+/// Se acaba de pintar uno de esos: cuánto falta para el siguiente.
+pub(crate) fn adorno(ahora: f64, paso: f64) -> f64 { let a = ADORNO.get(); ADORNO.set((a.0, a.1, true)); compas(ahora, paso_de(paso)) }
+/// Lo que ha costado el fotograma. En un equipo flojo o a 4K sin tarjeta se iría todo el tiempo en el adorno, y no atendería.
+pub(crate) fn ha_costado(ms: f64, vale: bool) { let a = ADORNO.get(); if a.2 { let m = if vale { (a.1 + ms) / 2.0 } else { a.1 }; ADORNO.set((descanso(m, a.0), m, false)); } }
+/// De 100 ms en adelante, doblando: todos van en múltiplos, y no cambia por poco (cada cambio movería todo otra vez).
+fn descanso(ms: f64, ya: f64) -> f64 {
+    if ya > 0.0 && ms * 3.0 <= ya && ms * 10.0 >= ya { return ya; }
+    if ms <= 40.0 { return 0.0; }
+    let mut p = 100.0; while p < ms * 4.0 && p < 1600.0 { p *= 2.0; } p
+}
 #[derive(Clone, Debug)]
 pub struct Guion {
     pub id: Id, pub canal: Canal, pub desde: Option<f64>, pub hasta: f64, pub ms: f64, pub retraso: f64, pub curva: Curva, pub vuelve: bool, pub siempre: bool, /** fotogramas por segundo; 0 = los de la pantalla */ pub fps: u32,
@@ -82,13 +98,13 @@ impl Arbol {
             if !g.parado.is_nan() { g.ini += ahora - g.parado; g.parado = f64::NAN; }
             if g.ini.is_nan() { g.ini = ahora + g.retraso; if let (Some(d), true) = (g.desde, g.retraso > 0.0) { self.pon_animado(g.id, &g.canal.clone(), Some(d)); } }
             let t = ahora - g.ini; if t < 0.0 { nuevos(&mut falta, -t); return true; }
-            let paso = if g.fps > 0 { 1000.0 / g.fps as f64 } else { 0.0 }; let acaba = !g.siempre && t >= g.ms;
+            let paso = paso_de(if g.fps > 0 { 1000.0 / g.fps as f64 } else { 0.0 }); let acaba = !g.siempre && t >= g.ms;
             if !acaba && paso > 0.0 && ((ahora + 1.0) / paso).floor() == ((g.visto + 1.0) / paso).floor() { nuevos(&mut falta, compas(ahora, paso)); return true; }
             let de = *g.de.get_or_insert_with(|| g.desde.or_else(|| self.animado(g.id, &g.canal)).unwrap_or_else(|| self.base(g.id, &g.canal)));
             let mut k = if g.ms > 0.0 { t / g.ms } else { 1.0 }; if g.siempre { let vuelta = k.floor(); k -= vuelta; if g.vuelve && vuelta as i64 % 2 == 1 { k = 1.0 - k; } } else { k = k.min(1.0); }
             let v = de + (g.hasta - de) * g.curva.en(k); g.visto = ahora;
             if self.animado(g.id, &g.canal) != Some(v) { let c = g.canal.clone(); self.pon_animado(g.id, &c, Some(v)); }
-            if acaba { if g.aviso != 0 { self.terminados.push(g.aviso); } false } else { nuevos(&mut falta, if paso > 0.0 { compas(ahora, paso) } else { 0.0 }); true }
+            if acaba { if g.aviso != 0 { self.terminados.push(g.aviso); } false } else { nuevos(&mut falta, if paso > 0.0 { adorno(ahora, paso) } else { 0.0 }); true }
         });
         // lo que se haya pedido mientras tanto
         gs.append(&mut self.guiones); self.guiones = gs; falta
@@ -176,6 +192,11 @@ impl Arbol {
 mod tests {
     use super::*;
     fn monta(x: &str) -> (Arbol, Id) { let mut a = Arbol::nuevo(); let n = Rc::new(crate::xaml::leer(&x.replacen('>', " xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>", 1), &mut a.nombres).unwrap()); let i = a.crea(&n, None, None); (a, i) }
+    #[test]
+    fn el_adorno_descansa_si_cuesta() {
+        assert_eq!(descanso(16.0, 0.0), 0.0); assert_eq!(descanso(90.0, 0.0), 400.0); assert_eq!(descanso(5000.0, 0.0), 1600.0);
+        assert_eq!(descanso(70.0, 400.0), 400.0); /* por poco no cambia */ assert_eq!(descanso(10.0, 400.0), 0.0);
+    }
     #[test]
     fn curvas_de_wpf() { for (c, t, v) in [(Curva::Cubica(Modo::Sale), 0.5, 0.875), (Curva::Seno(Modo::Ambos), 0.5, 0.5), (Curva::Exponencial(2.0, Modo::Entra), 0.5, 0.26894), (Curva::Atras(1.0, Modo::Entra), 0.5, -0.375), (Curva::Frena, 0.5, 0.75)] { assert!((c.en(t) - v).abs() < 1e-4, "{c:?} {}", c.en(t)); assert!(c.en(0.0).abs() < 1e-9 && (c.en(1.0) - 1.0).abs() < 1e-9); } }
     #[test]

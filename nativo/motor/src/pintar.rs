@@ -194,6 +194,8 @@ impl Pintor<'_> {
         let tapa = liso && self.a.visible(d) && self.a.base_o_animada(d) >= 1.0 && self.a.gira(d, r).is_none() && self.a.efecto(d).is_none() && r.x <= z.x && r.y <= z.y && r.x + r.w >= z.x + z.w && r.y + r.h >= z.y + z.h;
         if tapa { i } else { 0 }
     }
+    /// Los hijos de esa misma capa que ahora no se ven por estar detrás: lo que se mueva dentro no hay que repintarlo.
+    pub(crate) fn detras(&self) -> Vec<Id> { let Some(p) = self.a.tapando().and_then(|d| self.a.e(d).padre) else { return vec![] }; let h = &self.a.e(p).hijos; h[..self.tapados(p, h)].to_vec() }
     /// La tarjeta de lo que suena: todo menos lo último (el texto y el vinilo, que gira) es un fondo caro que casi nunca cambia. Se
     /// pinta una vez aparte. `false`: ahora se está moviendo, hay que pintarlo como siempre.
     fn fondo_quieto(&self, id: Id, r: Rect) -> Result<bool> { unsafe {

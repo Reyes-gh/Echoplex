@@ -6,7 +6,7 @@ use windows::{core::*, Win32::Graphics::{Direct3D11::ID3D11Device, Dxgi::*}};
 
 /// Dónde se apuntan los fallos: lo pone la app.
 pub static APUNTA: OnceLock<fn(&str)> = OnceLock::new();
-/// Un fotograma que tarda más que esto (ms) es que la tarjeta se ha atascado.
+/// Un fotograma que tarda más que esto (ms) se apunta.
 pub const ATASCO: f64 = 1000.0;
 const MINUTO: f64 = 60_000.0;
 

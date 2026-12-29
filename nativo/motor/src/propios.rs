@@ -42,6 +42,6 @@ impl Pintor<'_> {
             Que::Foto(_) => None,
             Que::Aurora(x) => { x.animada(mueve); x.corre(true, ahora); x.avanza(ahora); x.pinta(&dc, caja)?; x.avanza(ahora) }
         };
-        p.toca = toca.map(|t| ahora + if t > 20.0 { crate::anima::compas(ahora, t) } else { t }); Ok(())
+        p.toca = toca.map(|t| ahora + if t > 20.0 { crate::anima::adorno(ahora, t) } else { t }); Ok(())
     }
 }

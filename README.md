@@ -63,6 +63,12 @@ Las instalaciones existentes (desde la 1.0.1) la encontrarán la próxima vez qu
 
 ## Versiones
 
+### 2.1.2
+- **La vista completa ya no parpadea ni se queda congelada en pantallas grandes** (4K): la portada y el fondo se volvían a cargar en cada fotograma sin parar.
+- **Gasta menos con la ventana grande**: en la vista completa solo se repinta lo que se mueve, y Artistas y la letra piden menos al procesador.
+- **Sin tarjeta gráfica o en un PC muy justo**, los fondos animados van más despacio cuando hace falta, para que Echoplex siga respondiendo.
+- **Un tirón suelto de la tarjeta gráfica** ya no hace que Echoplex deje de usarla: solo si da errores.
+
 ### 2.1.1
 - **La ventana ya no se queda en negro o en blanco** al volver de minimizada con Neoplex, maximizada y en una pantalla que no es la principal.
 - **La letra vuelve a marcar la frase que suena** y la sigue como antes, también en la tarjeta de Inicio.
