@@ -62,6 +62,8 @@ impl Arbol {
     }
 }
 
+/// Lo que puede quitarle a un texto el redondeo a píxeles enteros, en puntos.
+pub(crate) fn medio_pixel(escala: f32) -> f32 { 0.5 / escala.max(0.1) + 0.01 }
 pub struct Colocador<'a> { pub a: &'a mut Arbol, pub m: &'a dyn Medidas, pub escala: f32, pub cajas: crate::rapido::Cajas, pub bajado: HashMap<Id, (f32, f64)>,
     /// Lo que hay que volver a pintar.
     pub zona: Option<Rect>, recorte: Rect, /** lo que se ve, sin contar giros */ pub(crate) marco: Rect, pub(crate) padre: (f32, f32), /** giros y efectos de los de fuera */ fuera: Vec<Fuera> }
@@ -121,7 +123,7 @@ impl<'a> Colocador<'a> {
         let (tipo, hijos) = (self.tipo(id), self.a.e(id).hijos.clone()); let p = self.relleno(id, &tipo);
         let d = Tam { w: (d.w - p.0 - p.2).max(0.0), h: (d.h - p.1 - p.3).max(0.0) };
         let t = match &*tipo {
-            "TextBlock" => { let parte = matches!(&*self.v(id, "TextWrapping").texto(), "Wrap" | "WrapWithOverflow"); let tr = self.a.trozos(id); if !tr.is_empty() { let t = self.m.trozos(&self.a.texto(id), &self.a.letra(id), &tr, if parte { d.w } else { SIN_LIMITE }); return Tam { w: t.w.min(if parte { d.w } else { t.w }) + p.0 + p.2, h: t.h + p.1 + p.3 }; } let mut t = self.m.texto(&self.a.texto(id), &self.a.letra(id), if parte { d.w } else { SIN_LIMITE }); if !parte && t.w > d.w + 0.51 && matches!(&*self.v(id, "TextTrimming").texto(), "CharacterEllipsis" | "WordEllipsis") { let t = self.m.cortado(&self.a.texto(id), &self.a.letra(id), d.w); return Tam { w: t.w + p.0 + p.2, h: t.h + p.1 + p.3 }; } if parte { t.w = t.w.min(d.w); } t }
+            "TextBlock" => { let parte = matches!(&*self.v(id, "TextWrapping").texto(), "Wrap" | "WrapWithOverflow"); let tr = self.a.trozos(id); if !tr.is_empty() { let t = self.m.trozos(&self.a.texto(id), &self.a.letra(id), &tr, if parte { d.w } else { SIN_LIMITE }); return Tam { w: t.w.min(if parte { d.w } else { t.w }) + p.0 + p.2, h: t.h + p.1 + p.3 }; } let mut t = self.m.texto(&self.a.texto(id), &self.a.letra(id), if parte { d.w } else { SIN_LIMITE }); if !parte && t.w > d.w + medio_pixel(self.escala) && matches!(&*self.v(id, "TextTrimming").texto(), "CharacterEllipsis" | "WordEllipsis") { let t = self.m.cortado(&self.a.texto(id), &self.a.letra(id), d.w); return Tam { w: t.w + p.0 + p.2, h: t.h + p.1 + p.3 }; } if parte { t.w = t.w.min(d.w); } t }
             "TextBoxView" => { let parte = &*self.de_dueno(id, "TextWrapping").texto() == "Wrap"; let t = self.m.texto(&self.a.texto(id), &self.a.letra(id), if parte { (d.w - 4.0).max(1.0) } else { SIN_LIMITE }); Tam { w: t.w + 4.0, h: t.h } }
             "Path" | "Line" => { let g = self.num(id, "StrokeThickness").unwrap_or(1.0); if tipo == "Line" { let n = |p| self.num(id, p).unwrap_or(0.0); Tam { w: n("X1").max(n("X2")) + g / 2.0, h: n("Y1").max(n("Y2")) + g / 2.0 } } else { self.m.dibujo(&self.v(id, "Data").texto(), d, &self.v(id, "Stretch").texto(), g) } }
             "Image" => { let i = self.m.imagen(&self.v(id, "Source")); ajusta(i, d, &self.v(id, "Stretch").texto()) }
@@ -250,7 +252,7 @@ impl<'a> Colocador<'a> {
         let o = self.padre; let s = Rect { x: o.0 + self.red(r.x - o.0 + m.0 + x * k), y: o.1 + self.red(r.y - o.1 + m.1 + y * k), w: self.red(w), h: self.red(h) };
         // pasarse por medio píxel es solo el redondeo del margen (4 a 1,125 son 4,5): eso no se recorta
         let pasa = 0.51 / self.escala; let corta = (vw < w - 0.01 || vh < h - 0.01 || w > hay_w + pasa || h > hay_h + pasa).then(|| Rect { x: r.x + m.0, y: r.y + m.1, w: hay_w, h: hay_h });
-        if k != 1.0 { self.a.e(id).escala.set((k, s.x, s.y)); } else if self.a.e(id).nodo.atr(self.a.n.encoge).is_some() { self.a.e(id).escala.set((1.0, 0.0, 0.0)); }
+        if k != 1.0 { self.a.e(id).escala.set((k, s.x, s.y)); } else if self.a.e(id).escala.get().0 != 1.0 && self.a.e(id).padre.is_none_or(|p| !self.a.es(p, "Viewbox")) { /* también si se la puso el programa y no el diseño; la de un `Viewbox` la lleva él */ self.a.e(id).escala.set((1.0, 0.0, 0.0)); }
         let c = self.cajas.pon(id); let viejo = c.sitio; c.sitio = s; c.corta = corta; c.en = Some(r);
         let (n, efecto) = (self.fuera.len(), self.a.efecto(id)); let cambia = viejo != s || self.a.e(id).pintado.get() != ver;
         if cambia { self.a.e(id).pintado.set(ver); let v = self.cajas[&id].visto; self.ensucia(v); }
@@ -353,5 +355,12 @@ mod tests {
             let n = Rc::new(crate::xaml::leer(x, &mut a.nombres).unwrap()); let r = a.crea(&n, None, None); let mut c = Colocador::nuevo(&mut a, &F, escala); c.todo(r, 100.0, 200.0);
             let corta = |n: &str| { let i = c.a.con_nombre(r, n).unwrap(); c.cajas[&i].corta.is_some() }; assert_eq!([corta("A"), corta("B"), corta("C")], [false, false, true], "{escala}");
         }
+    }
+    // lo que no cabe en un `Viewbox` se encoge, y al haber sitio otra vez vuelve a su tamaño
+    #[test]
+    fn encoge_lo_que_no_cabe() {
+        let mut a = Arbol::nuevo(); let x = "<Grid xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'><Viewbox Stretch='Uniform' StretchDirection='DownOnly'><Border x:Name='A' Width='100' Height='200'/></Viewbox></Grid>";
+        let n = Rc::new(crate::xaml::leer(x, &mut a.nombres).unwrap()); let r = a.crea(&n, None, None); let i = a.con_nombre(r, "A").unwrap();
+        for (alto, k) in [(100.0, 0.5), (300.0, 1.0), (50.0, 0.25)] { let mut c = Colocador::nuevo(&mut a, &F, 1.0); c.todo(r, 400.0, alto); drop(c); assert_eq!(a.e(i).escala.get().0, k, "{alto}"); }
     }
 }

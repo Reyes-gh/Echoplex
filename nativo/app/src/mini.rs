@@ -36,7 +36,8 @@ fn toca() -> f64 {
 }
 /// Píxeles por punto, sin el zoom de la ventana grande.
 fn ppp(v: &Ventana) -> f64 {
-    v.escala as f64 / app().ajustes.borrow().zoom
+    let e = MINI.get().and_then(|m| v.ventanita(m.id)).map_or_else(|| v.escala_en((0, 0)), |g| g.escala);
+    e as f64 / app().ajustes.borrow().zoom
 }
 fn mide(v: &Ventana, escala: f64) -> (i32, i32) {
     let p = |x: f64| ((x * escala + 2.0 * SOMBRA) * ppp(v)).ceil() as i32;

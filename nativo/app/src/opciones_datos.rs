@@ -592,7 +592,7 @@ fn qr(v: &mut Ventana, si: bool) {
 }
 fn neoplex(v: &mut Ventana) {
     let s = app().ajustes.borrow().clone();
-    crate::marco::lateral(v, &s, Some(s.sidebar_width));
+    crate::marco::lateral(v, &s, None);
     crate::marco::barra(v);
     // cuando ya esté colocado con el tamaño nuevo
     app().despues(crate::marco::menu_fijo);
@@ -673,7 +673,13 @@ pub fn evento(v: &mut Ventana, i: Id, _que: &str, m: &str) {
         "Crossfade_Checked" => {
             match etiqueta(v, i).parse::<f64>() {
                 Ok(s) => a.cambia_ajustes(|x| x.crossfade = s),
-                Err(_) => fundido_propio(v),
+                Err(_) => {
+                    fundido_propio(v);
+                    if let Some(c) = en(v, "FadeCustomBox") {
+                        v.enfoca(Some(c));
+                        v.selecciona_todo(c);
+                    }
+                }
             }
             v.a.cambia();
         }

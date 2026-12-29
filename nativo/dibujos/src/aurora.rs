@@ -69,6 +69,8 @@ pub struct Aurora {
     animada: bool,
     ahora: f64,
     mascara: Option<ID2D1Bitmap1>,
+    /// La misma, para dar forma a lo guardado.
+    forma: Option<ID2D1BitmapBrush1>,
     pincel: Option<ID2D1SolidColorBrush>,
 }
 
@@ -85,7 +87,7 @@ impl Aurora {
 
     fn con(manchas: &'static [Mancha], codo: f32, escala: (f64, f64, f64, f64)) -> Self {
         let vacio = vec![[1.0, 1.0, 1.0, 0.0]; manchas.len()];
-        Aurora { manchas, codo, escala, de: vacio.clone(), a: vacio, fundido: None, lleva: 0.0, desde: None, animada: true, ahora: 0.0, mascara: None, pincel: None }
+        Aurora { manchas, codo, escala, de: vacio.clone(), a: vacio, fundido: None, lleva: 0.0, desde: None, animada: true, ahora: 0.0, mascara: None, forma: None, pincel: None }
     }
 
     fn actual(&self, i: usize) -> Color4 {
@@ -141,6 +143,7 @@ impl Aurora {
 
     pub fn suelta(&mut self) {
         self.mascara = None;
+        self.forma = None;
         self.pincel = None;
     }
 
@@ -178,22 +181,35 @@ impl Aurora {
                 let x = rect.left + pos(m.h, rect.right - rect.left, m.ancho, m.margen[0], m.margen[2]);
                 let y = rect.top + pos(m.v, rect.bottom - rect.top, m.alto, m.margen[1], m.margen[3]);
                 let z = caja(x, y, m.ancho, m.alto);
-                let mut vuelta = Matrix3x2::identity();
+                let mut t = Matrix3x2::identity();
                 if self.animada {
                     let v = |de: f64, a: f64, s: f64| (de + (a - de) * vaiven(self.lleva / (s * 1000.0))) as f32;
                     let e = self.escala;
                     let centro = punto(x + m.ancho / 2.0, y + m.alto / 2.0);
                     let escala = Matrix3x2 { M11: v(e.0, e.1, m.s * 1.3), M12: 0.0, M21: 0.0, M22: v(e.2, e.3, m.s * 1.1), M31: 0.0, M32: 0.0 };
-                    let t = Matrix3x2::translation(-centro.X, -centro.Y) * escala * Matrix3x2::translation(centro.X + v(0.0, m.dx, m.s), centro.Y + v(0.0, m.dy, m.s * 0.77));
-                    dc.SetTransform(&(t * antes));
-                    vuelta = Matrix3x2 { M11: 1.0 / t.M11, M12: 0.0, M21: 0.0, M22: 1.0 / t.M22, M31: -t.M31 / t.M11, M32: -t.M32 / t.M22 };
+                    t = Matrix3x2::translation(-centro.X, -centro.Y) * escala * Matrix3x2::translation(centro.X + v(0.0, m.dx, m.s), centro.Y + v(0.0, m.dy, m.s * 0.77));
                 }
                 if let Some((f, ox, oy)) = fondos {
-                    f[i].SetTransform(&(Matrix3x2::translation(ox, oy) * vuelta));
+                    // lo guardado se queda en su sitio, punto por punto, y solo se mueve la forma de la luz: agrandarlo con ella y
+                    // encogerlo a la vez depende de cómo redondee cada tarjeta, y en algunas las letras ondulan
+                    let forma = match &self.forma {
+                        Some(b) => b.clone(),
+                        None => {
+                            let pp = D2D1_BITMAP_BRUSH_PROPERTIES1 { extendModeX: D2D1_EXTEND_MODE_CLAMP, extendModeY: D2D1_EXTEND_MODE_CLAMP, interpolationMode: D2D1_INTERPOLATION_MODE_LINEAR };
+                            self.forma.insert(dc.CreateBitmapBrush(self.mascara.as_ref().unwrap(), Some(&pp), None)?).clone()
+                        }
+                    };
+                    let k = Matrix3x2 { M11: m.ancho / LADO as f32, M12: 0.0, M21: 0.0, M22: m.alto / LADO as f32, M31: x, M32: y } * t;
+                    forma.SetTransform(&k);
+                    f[i].SetTransform(&Matrix3x2::translation(ox, oy));
                     f[i].SetOpacity(c[3]);
-                    dc.FillOpacityMask(self.mascara.as_ref().unwrap(), &f[i], Some(&z), None);
+                    let l = LADO as f32;
+                    let g = dc.GetFactory()?.CreateRectangleGeometry(&D2D_RECT_F { left: k.M31, top: k.M32, right: k.M31 + k.M11 * l, bottom: k.M32 + k.M22 * l })?;
+                    dc.SetTransform(&antes);
+                    dc.FillGeometry(&g, &f[i], &forma);
                     continue;
                 }
+                dc.SetTransform(&(t * antes));
                 let rgb = D2D1_COLOR_F { r: a_srgb(c[0]), g: a_srgb(c[1]), b: a_srgb(c[2]), a: c[3] };
                 match tinte(&mut self.pincel, dc, rgb) {
                     Ok(b) => dc.FillOpacityMask(self.mascara.as_ref().unwrap(), &b, Some(&z), None),
@@ -208,8 +224,9 @@ impl Aurora {
 }
 
 /// Alfa relativo de las tres paradas: 1 en el centro, 0,45 en `codo` y 0 en el borde de la elipse.
+const LADO: usize = 256;
 unsafe fn mascara(dc: &ID2D1DeviceContext, codo: f32) -> Result<ID2D1Bitmap1> {
-    const N: usize = 256;
+    const N: usize = LADO;
     let medio = 41.0 / 92.0;
     let mut v = vec![0u8; N * N];
     for (i, p) in v.iter_mut().enumerate() {

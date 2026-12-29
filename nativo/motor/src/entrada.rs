@@ -178,7 +178,7 @@ impl Ventana {
         }
         if self.a.vale(id) { self.avisa(id, "Click"); }
     }
-    fn marca(&mut self, id: Id, si: bool) { self.escribe(id, "IsChecked", V::Si(si)); if self.a.vale(id) { self.a.cambia_estado(id, "IsChecked", |e| e.marcado = si); self.avisa(id, if si { "Checked" } else { "Unchecked" }); } }
+    fn marca(&mut self, id: Id, si: bool) { self.escribe(id, "IsChecked", V::Si(si)); if self.a.vale(id) { self.a.cambia_estado(id, "IsChecked", |e| e.marcado = si); /* lo que lo mira con `ElementName` está en otra rama */ if self.a.e(id).nodo.atr(self.a.n.name).is_some() { self.a.cambia(); } self.avisa(id, if si { "Checked" } else { "Unchecked" }); } }
 
     pub fn boton_derecho(&mut self, abajo: bool) -> bool {
         if abajo { if self.ayuda.is_some() { self.cierra_ayuda(); } if self.hay_menus() && self.encima.is_empty() { self.cierra_menus(); } if self.burbuja("PreviewMouseDown") || self.burbuja("MouseRightButtonDown") { return true; } if let Some(f) = self.encima.iter().rev().copied().find(|i| self.a.es(*i, "ListViewItem")) { self.elige_fila(f, false, false, true); } return true; }
@@ -214,7 +214,7 @@ impl Ventana {
             Arrastre::Texto { id } => { if self.a.vale(id) { let (x, y) = self.dentro_del_texto(id); if let Some(e) = self.editores.borrow_mut().get_mut(&id) { e.raton_mueve(x, y); } self.tras_escribir(id); } }
             Arrastre::Desliza { id } => if self.a.vale(id) { self.desliza(id); },
             Arrastre::Tirador { id, x: ox, y: oy } => if self.a.vale(id) { let s = self.cajas.get(&id).map_or((0.0, 0.0), |c| (c.sitio.x, c.sitio.y)); (self.dedo.dx, self.dedo.dy) = (x - s.0 - ox, y - s.1 - oy); if self.dedo.dx != 0.0 || self.dedo.dy != 0.0 { self.avisa(id, "DragDelta"); } },
-            Arrastre::Separa { id, x: x0, ancho } => if let Some((c, _, min, max)) = self.columna(id) { let n = self.a.nombres.de("Width"); let padre = self.a.e(id).padre.unwrap(); self.a.fija(padre, crate::anima::Canal::Nodo(c, n), Some((ancho + x - x0).clamp(min, max) as f64)); self.a.toca(padre); },
+            Arrastre::Separa { id, x: x0, ancho } => if let Some((c, _, min, max)) = self.columna(id) { let n = self.a.nombres.de("Width"); let padre = self.a.e(id).padre.unwrap(); self.a.fija(padre, crate::anima::Canal::Nodo(c, n), Some((ancho + x - x0).clamp(min, max) as f64)); self.a.toca(padre); self.con(|p, v| p.separado(v)); },
             Arrastre::Barra { id, vert, en, desde } => if self.a.vale(id) { let c = self.a.e(id).dueno.unwrap_or(id); let (n, r) = (self.a.n, self.cajas.get(&id).map_or(Tam::default(), |c| Tam { w: c.sitio.w, h: c.sitio.h })); let (max, ver) = if vert { (n.max_y, n.ver_y) } else { (n.max_x, n.ver_x) }; let (max, ver) = (self.a.valor(c, max).num().unwrap_or(0.0), self.a.valor(c, ver).num().unwrap_or(0.0)); let largo = if vert { r.h } else { r.w } as f64;
                 let tirador = if largo <= 72.0 { largo * ver / (max + ver).max(1.0) } else { (largo * ver / (max + ver).max(1.0)).max(36.0) }; let v = desde + ((if vert { y } else { x }) - en) as f64 * max / (largo - tirador).max(1.0); if vert { self.baja_a(c, v); } else { let b = self.bajado.entry(c).or_default(); b.0 = v.clamp(0.0, max) as f32; self.a.recoloca(id); self.a.toca(c); } },
         } true
@@ -290,6 +290,8 @@ impl Ventana {
     fn dentro_del_texto(&self, t: Id) -> (f32, f32) { let s = self.a.baja_a_tipo(t, "TextBoxView").and_then(|v| self.cajas.get(&v)).map_or((0.0, 0.0), |c| (c.sitio.x, c.sitio.y)); (self.dedo.x - s.0, self.dedo.y - s.1) }
     /// Da el teclado a un elemento (o a nadie).
     pub fn enfoca(&mut self, id: Option<Id>) {
+        // como WPF: lo que no se ve no puede tener el teclado (y quien lo tenga lo conserva)
+        if id.is_some_and(|i| self.a.vale(i) && !self.a.visible(i)) { return; }
         if self.foco == id { return; } if let Some(f) = std::mem::replace(&mut self.foco, None).filter(|f| self.a.vale(*f)) {
             self.a.cambia_estado(f, "IsKeyboardFocused", |e| e.foco = false); let t = self.editores.borrow_mut().get_mut(&f).map(|e| { e.pon_foco(false); e.texto().to_owned() });
             // lo escrito va a su dato al salir, si no iba yendo ya

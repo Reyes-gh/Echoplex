@@ -289,6 +289,22 @@ pub fn portada_que_suena(v: &mut Ventana, portada: Id) {
     m.pon("Ir al álbum", "\u{E93C}", move |x| mando::al_album(x, n));
     m.abre(v, Donde::Encima(portada));
 }
+pub fn bit_a_bit(v: &mut Ventana, boton: Id) {
+    let (si, cual, salida) = { let e = app().est.borrow(); (e.exclusivo, e.dispositivo_exclusivo.clone(), e.salida.clone()) };
+    let marca = |x: bool| if x { "\u{E73E}" } else { "" };
+    let mut m = Menu::nuevo();
+    m.titulo("Salida bit a bit (WASAPI exclusivo)", "\u{E9D9}");
+    m.raya();
+    m.pon("Desactivada (salida normal de Windows)", marca(!si), |x| mando::bit_a_bit(x, None));
+    for d in audio::dispositivo::dispositivos() {
+        let texto = if d.predeterminado { format!("{}  (predeterminado)", d.nombre) } else { d.nombre };
+        m.pon(texto, marca(si && cual.as_ref() == Some(&d.id)), move |x| mando::bit_a_bit(x, Some(d.id.clone())));
+    }
+    m.raya();
+    m.titulo(&*salida, "\u{E946}");
+    m.pon("Abrir el panel de Sonido de Windows…", "\u{E713}", |_| mando::panel_de_sonido());
+    m.abre(v, Donde::Encima(boton));
+}
 pub fn sueno(v: &mut Ventana, boton: Id) {
     let mut m = Menu::nuevo();
     m.titulo("Temporizador de apagado", "\u{E708}");

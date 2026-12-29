@@ -2096,7 +2096,7 @@
                             </ScrollViewer>
                             <StackPanel Margin="24,32" Visibility="{Binding HasLyrics, Converter={StaticResource InvBoolVis}}">
                                 <Path Style="{StaticResource SingMicIcon}" Width="32" Height="32" StrokeThickness="2" Stroke="{DynamicResource Text3Brush}" HorizontalAlignment="Left" />
-                                <TextBlock Text="No hay letra para esta canción" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,6" />
+                                <TextBlock Text="No hay letra para esta canción" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,14,0,6" />
                                 <TextBlock Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" LineHeight="20"
                                            Text="Echoplex muestra letras sincronizadas si hay un archivo .lrc con el mismo nombre junto a la canción, o la letra guardada en sus etiquetas. Con la opción de abajo, también las busca en LRCLIB." />
                                 <TextBlock Text="{Binding LyricsStatus}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,14,0,0"

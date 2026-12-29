@@ -210,6 +210,10 @@ impl Mando {
                 }
             }
         }
+        // al saltar a otro punto no hay que esperar a la línea que tocaba
+        if a.letras.con_tiempo() && a.letras.sigue(p).0 != a.letras.activa.get() {
+            self.letra(v);
+        }
         if self.lleva != Some(s) {
             v.pon_valor(s, p);
             onda::va(v);
@@ -231,23 +235,32 @@ impl Mando {
             return;
         }
         let (cual, falta) = a.letras.sigue(a.rep.posicion());
-        let mostrada = { let s = a.ajustes.borrow(); if completa::abierta() { s.full_view_lyrics } else { s.show_right_panel && s.right_panel_tab == "lyrics" } };
-        if a.letras.activa.replace(cual) != cual && mostrada {
+        let (cambia, directa) = (a.letras.activa.replace(cual) != cual, a.letras.directa.take());
+        // la enseñan el panel, la vista completa y la tarjeta de Inicio
+        if cambia {
             v.a.cambia();
         }
-        if mostrada { self.centra_letra(v); }
-        if let (true, true, Some(f)) = (a.est.borrow().sonando, v.a_la_vista_ya() && mostrada, falta) {
+        // solo al cambiar de línea o al abrirla: si no, quien la mueve con la rueda la perdería al pausar
+        if cambia || directa {
+            self.centra_letra(v, directa);
+        }
+        if let (true, true, Some(f)) = (a.est.borrow().sonando, v.a_la_vista_ya(), falta) {
             v.dentro_de((f * 1e3).max(15.0), hora::LETRA);
         }
     }
-    fn centra_letra(&self, v: &mut Ventana) {
-        let (lista, baja, altura) = if completa::abierta() { ("FullLyricsList", "FullLyricsScroll", 0.36) } else { ("LyricsList", "LyricsScroll", 0.35) };
-        let (Some(i), Some(l), Some(s)) = (app().letras.activa.get(), id(v, lista), id(v, baja)) else { return };
-        let Some(panel) = v.dentro(l, "StackPanel").or_else(|| v.dentro(l, "VirtualizingStackPanel")) else { return };
-        let Some(fila) = v.a.e(panel).hijos.get(i).copied() else { return };
-        let (Some(f), Some(c)) = (v.cajas.get(&fila).map(|c| c.sitio), v.cajas.get(&s).map(|c| c.sitio)) else { return };
-        let y = v.bajado.get(&s).map_or(0.0, |b| b.1) + (f.y - c.y - c.h * altura) as f64;
-        v.desliza_a(s, y);
+    /// Lleva la línea que suena a su altura, como `LyricsFollower` en C#: 550 ms, o directa.
+    fn centra_letra(&self, v: &mut Ventana, directa: bool) {
+        let Some(i) = app().letras.activa.get() else { return };
+        for (lista, baja, altura) in [("LyricsList", "LyricsScroll", 0.35), ("FullLyricsList", "FullLyricsScroll", 0.36)] {
+            let (Some(l), Some(s)) = (id(v, lista), id(v, baja)) else { continue };
+            // con la vista completa delante, solo la suya: la de detrás no se ve y se coloca al volver
+            if !v.a.visible(s) || (baja == "LyricsScroll" && completa::abierta()) { continue }
+            let Some(panel) = v.dentro(l, "StackPanel").or_else(|| v.dentro(l, "VirtualizingStackPanel")) else { continue };
+            let Some(fila) = v.a.e(panel).hijos.get(i).copied() else { continue };
+            let (Some(f), Some(c)) = (v.cajas.get(&fila).map(|c| c.sitio), v.cajas.get(&s).map(|c| c.sitio)) else { continue };
+            let y = v.bajado.get(&s).map_or(0.0, |b| b.1) + (f.y - c.y - c.h * altura) as f64;
+            v.desliza_en(s, y, if directa { 0.0 } else { 550.0 });
+        }
     }
 
     fn reproductor(&mut self, v: &mut Ventana, que: audio::reproductor::Aviso) {
@@ -255,7 +268,9 @@ impl Mando {
         let a = app();
         match que {
             R::Estado | R::Duracion(..) => {
+                let paraba = a.est.borrow().parar_al_acabar;
                 let cambia = a.mira_reproductor();
+                if paraba && !a.est.borrow().parar_al_acabar { mando::sueno_cumplido() }
                 sistema::suena(v, a.est.borrow().sonando);
                 v.a.cambia();
                 self.posicion(v, true);
@@ -369,8 +384,11 @@ impl Mando {
         let Some(r) = v.cajas.get(&i).map(|c| c.sitio) else { return };
         match maneja {
             "MainArea_SizeChanged" => {
+                marco::cabe(v);
                 let n = (((r.w as f64 - 96.0) / 192.0) as usize).max(1);
                 if a.columnas.replace(n) != n {
+                    // se recolocan: sin volver a lanzar su entrada
+                    if a.pag().is_some() { v.recoloca_tarjetas() }
                     for p in a.pag().iter().filter(|p| matches!(p.cuerpo, Cuerpo::Galeria(_))) {
                         p.rehace();
                     }
@@ -379,7 +397,8 @@ impl Mando {
             }
             "HomeCards_SizeChanged" => {
                 let n = ((r.w as f64 + 0.01) / 192.0) as usize;
-                if n > 0 && a.ancho_inicio.replace(n) != n {
+                if n > 0 && let antes = a.ancho_inicio.replace(n) && antes != n {
+                    if n > antes { v.recoloca_tarjetas() }
                     v.a.cambia();
                 }
             }
@@ -441,7 +460,7 @@ impl Programa for Mando {
         let m = || dato_de(v, i);
         match maneja {
             // ---------- filas ----------
-            "Row_DoubleClick" => if !v.a.es(i, "Button") && let Some(m) = m() { self.suena_fila(&*m) },
+            "Row_DoubleClick" => if v.bajo_el_raton("Button").is_none() && let Some(m) = m() { self.suena_fila(&*m) },
             "RowPlay_Click" => if let Some(m) = m() { self.suena_fila(&*m) },
             "Row_KeyDown" => {
                 let Some(m) = m() else { return };
@@ -537,7 +556,7 @@ impl Programa for Mando {
             "Rescan_Click" => { self.antes = Some(a.con_biblioteca(|b| b.len())); mando::reescanea(v) }
             "ChangeFolder_Click" => mando::anade_raiz(v),
             "ExploreFold_Click" => { let x = !a.ajustes.borrow().neo_explore_folded; a.cambia_ajustes(|s| s.neo_explore_folded = x); v.a.cambia() }
-            "TopSearchClear_Click" => { a.extra.borrow_mut().insert("TopSearch", t("")); v.a.cambia() }
+            "TopSearchClear_Click" => { a.extra.borrow_mut().insert("TopSearch", t("")); mando::busca_arriba(v, ""); v.a.cambia(); let c = id(v, "TopSearchBox"); v.enfoca(c) }
             "TopSearch_PreviewKeyDown" => if VIRTUAL_KEY(v.dedo.tecla as u16) == VK_ESCAPE { a.extra.borrow_mut().insert("TopSearch", t("")); v.enfoca(None); v.a.cambia(); v.atendido = true },
             // ---------- panel derecho ----------
             "Tab_Click" => { let c = texto_de(v, i, "CommandParameter"); mando::pestana(v, &c, true) }
@@ -567,7 +586,7 @@ impl Programa for Mando {
             "Next_Click" => a.rep.siguiente(),
             "Repeat_Click" => a.repite(),
             "Mute_Click" => { let x = !a.est.borrow().mudo; a.rep.poner_mudo(x) }
-            "BitPerfect_Click" => { let e = a.est.borrow(); a.rep.poner_exclusivo(!e.exclusivo, a.ajustes.borrow().exclusive_device_id.clone()) }
+            "BitPerfect_Click" => menus::bit_a_bit(v, i),
             "Sleep_Click" => menus::sueno(v, i),
             "CurrentHeart_Click" => if let Some(n) = a.actual.get() { mando::cambia_favorita(v, n) },
             "CurrentTitle_Click" => if let Some(n) = a.actual.get() { mando::al_album(v, n) },
@@ -653,12 +672,20 @@ impl Programa for Mando {
             VK_M if ctrl => mini::abre(v),
             VK_N if ctrl => mando::nueva_playlist(v, None),
             VK_F1 => mando::atajos(v),
+            VK_OEM_2 if ctrl => mando::atajos(v),
             VK_F11 if !ctrl && !alt => completa::cambia_pantalla(v),
             VK_ESCAPE if completa::abierta() => completa::cierra(v, true),
             VK_LEFT if alt => mando::atras(v, false),
             VK_RIGHT if alt => mando::atras(v, true),
             VK_BROWSER_BACK => mando::atras(v, false),
             VK_BROWSER_FORWARD => mando::atras(v, true),
+            // en el buscador de arriba, primero borra lo escrito; con la caja vacía, deja de escribir
+            VK_ESCAPE if en_caja && v.con_foco() == id(v, "TopSearchBox") && a.extra.borrow().get("TopSearch").is_some_and(|x| !x.vacio() && !x.texto().is_empty()) => {
+                if let Some(f) = v.con_foco() { v.escribe(f, "Text", t("")); }
+                a.extra.borrow_mut().insert("TopSearch", t(""));
+                mando::busca_arriba(v, "");
+                v.a.cambia();
+            }
             VK_ESCAPE if en_caja => {
                 if let Some(f) = v.con_foco().filter(|f| Some(*f) == id(v, "FilterBox") || Some(*f) == id(v, "TopSearchBox")) { v.escribe(f, "Text", t("")); }
                 v.enfoca(None);
@@ -757,6 +784,7 @@ impl Programa for Mando {
         self.pendientes(v);
     }
     fn cierra(&mut self, v: &mut Ventana) -> bool {
+        opciones::cierra_ya(v);
         completa::cierra(v, false);
         marco::apunta(v);
         if marco::se_esconde() {
@@ -768,13 +796,21 @@ impl Programa for Mando {
         app().cierra();
         true
     }
+    fn separado(&mut self, v: &mut Ventana) {
+        marco::cabe(v);
+    }
     fn medida(&mut self, v: &mut Ventana) {
+        marco::cabe(v);
         app().casa(|c| c.en_segundo_plano(!v.a_la_vista_ya() && !mini::abierto()));
         marco::cambia_estado(v);
         if v.a_la_vista_ya() {
             v.ya_no(hora::REPOSO);
             v.dentro_de(0.0, hora::RELOJ);
-            v.dentro_de(0.0, hora::LETRA);
+            // al volver, la línea ya está en su sitio en el primer fotograma
+            if app().letras.con_tiempo() {
+                app().letras.directa.set(true);
+                self.letra(v);
+            }
             v.dentro_de(1000.0, hora::TAMANO);
         } else {
             if !mini::abierto() { v.ya_no(hora::RELOJ) }
@@ -790,6 +826,11 @@ impl Programa for Mando {
             bandeja::quita(v);
             app().cierra();
             std::process::exit(0);
+        }
+        if m == WM_MOUSEWHEEL {
+            let z = app().ajustes.borrow().zoom;
+            mando::zoom(v, z + if (w.0 >> 16) as i16 > 0 { 0.1 } else { -0.1 }, true);
+            return Some(0);
         }
         if m == self.trae && m != 0 {
             marco::trae(v);
@@ -867,6 +908,15 @@ fn main() {
         let _ = std::fs::write(std::path::Path::new(&d).join("fallo-nativo.txt"), format!("Echoplex {}\n{x}\n", env!("CARGO_PKG_VERSION")));
         eprintln!("{x}");
     }));
+    // los de la tarjeta gráfica no lo cierran, pero conviene saber cuál es y qué le pasa
+    let _ = motor::tarjeta::APUNTA.set(|x| {
+        use std::io::Write;
+        let f = std::path::Path::new(&datos::ajustes::carpeta_de_datos()).join("graficos.txt");
+        let grande = std::fs::metadata(&f).is_ok_and(|m| m.len() > 64 * 1024);
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).write(true).append(!grande).truncate(grande).open(f) {
+            let _ = writeln!(f, "Echoplex {}. {x}", env!("CARGO_PKG_VERSION"));
+        }
+    });
     let clave: String = datos.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
     let trae = unsafe { RegisterWindowMessageW(&HSTRING::from(format!("Echoplex.Trae.{clave}"))) };
     // con los datos de siempre, la misma marca que las versiones de .NET (hasta la 2.0.5): tampoco pueden estar abiertas a la vez
@@ -925,12 +975,21 @@ fn main() {
         let h = v.hwnd.0 as isize;
         marco::monta(&mut v, &s, prueba.is_some() && !con_marco);
         a.rep.enganchar_ventana(h);
+        if s.exclusive_mode { a.rep.poner_exclusivo(true, s.exclusive_device_id.clone()); }
         buzon.hwnd.store(h, std::sync::atomic::Ordering::Release);
         espera_avisos(buzon.clone(), de_siempre);
         v.a.delante = id(&v, "FullView");
         luces(&mut v);
         if prueba.is_none() || con_marco { bandeja::pon(&v); }
         sistema::engancha(&v);
+    }
+    // ya con todo puesto, y maximizada si lo estaba: si no, se vería cambiar
+    {
+        let h = v.borrow().hwnd;
+        unsafe {
+            if prueba.is_none() { let _ = ShowWindow(h, if s.maximized { SW_SHOWMAXIMIZED } else { SW_SHOW }); }
+            else if con_marco && s.maximized { let _ = ShowWindowAsync(h, SW_MAXIMIZE); }
+        }
     }
     actualiza::al_abrir();
     buzon.despierta();

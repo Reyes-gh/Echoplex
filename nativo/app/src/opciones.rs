@@ -213,6 +213,15 @@ pub fn cierra(v: &mut Ventana) {
         destruye(v);
     }
 }
+/// Sin esperar a su animación (se cierra o se esconde la ventana).
+pub fn cierra_ya(v: &mut Ventana) {
+    if abierto() {
+        if let Some(d) = mando::id(v, "SettingsDim") {
+            v.oscurece(d, false);
+        }
+        destruye(v);
+    }
+}
 fn destruye(v: &mut Ventana) {
     v.enfoca(None);
     v.ya_no(hora::AJ_CURVA);

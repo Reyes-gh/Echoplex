@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 
 #[derive(Default)]
 pub struct Completa {
-    pantalla: Cell<bool>,
+    pub pantalla: Cell<bool>,
     abierta: Cell<bool>,
     /// Cuál de las dos capas del fondo enseña la portada de ahora.
     capa_a: Cell<bool>,
@@ -64,7 +64,7 @@ pub fn abre(v: &mut Ventana, pantalla: bool) {
         }
         v.a.cambia();
         v.dentro_de(0.0, hora::RELOJ);
-        v.dentro_de(30.0, hora::LETRA);
+        crate::letras::coloca(v, 30.0);
     }
     toda(v, pantalla);
 }
@@ -77,6 +77,8 @@ pub fn cierra(v: &mut Ventana, anima: bool) {
     }
     v.ya_no(hora::QUIETO);
     pon(v, f, "Cursor", t(""));
+    // la letra del panel, que estaba detrás, en su sitio antes de que se vea
+    crate::letras::coloca(v, 0.0);
     if anima && se_mueve(v) { funde(v, f, None, 0.0, 200.0, CERRADA) } else { esconde(v) }
 }
 /// Al acabar de irse (si no se ha vuelto a abrir mientras).
@@ -153,7 +155,7 @@ pub fn letra(v: &mut Ventana) {
     let x = !app().ajustes.borrow().full_view_lyrics;
     app().cambia_ajustes(|s| s.full_view_lyrics = x);
     coloca(v);
-    v.dentro_de(30.0, hora::LETRA);
+    crate::letras::coloca(v, 30.0);
 }
 
 /// El fondo con la portada de la que suena, y las luces con sus colores.
@@ -204,6 +206,14 @@ pub fn otra_vez(v: &mut Ventana) {
     let c = &app().completa;
     *c.luces.borrow_mut() = None;
     *c.fondo.borrow_mut() = None;
+    // sin animaciones, el fondo deja de «respirar»
+    if !v.a.animaciones {
+        for n in ["FullBackdropA", "FullBackdropB"] {
+            if let Some(i) = id(v, n) {
+                v.quieto(i);
+            }
+        }
+    }
     arte(v);
 }
 

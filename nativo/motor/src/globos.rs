@@ -2,7 +2,7 @@
 //! procesador (son pequeñas) y creada solo mientras se ve. Sus elementos son del mismo árbol; sus sitios, desde su propia esquina.
 use crate::{arbol::{Arbol, Id, V}, entrada::Cita, medir::{Colocador, Rect, Tam}, pintar::{Imagenes, Pintor}, ventana::{Mide, Ventana}, xaml::{Atr, Nodo}};
 use std::rc::Rc;
-use windows::{core::*, Win32::{Foundation::*, Graphics::{Direct2D::{Common::*, *}, Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM, Gdi::*}, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*}};
+use windows::{core::*, Win32::{Foundation::*, Graphics::{Direct2D::{Common::*, *}, Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM, Gdi::*}, System::LibraryLoader::GetModuleHandleW, UI::{HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI}, WindowsAndMessaging::*}}};
 use windows_numerics::Matrix3x2;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -10,7 +10,7 @@ pub enum Clase { Suelta, Menu, Ayuda, /** una ventana aparte, que se queda aunqu
 /// Dónde se abre un menú.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Donde { Raton, Debajo(Id), Encima(Id), Derecha(Id) }
-pub struct Globo { /** el `Popup`, el `ContextMenu` o el `ToolTip` */ pub de: Id, pub raiz: Id, pub hwnd: HWND, pub clase: Clase, donde: Donde, dc: HDC, mapa: HBITMAP, puntos: *mut u8, pub tam: (i32, i32), pub en: (i32, i32), quiere: Option<(i32, i32)>, nacido: f64, raton: (i32, i32), fina: bool, visible: bool, opaco: u8 }
+pub struct Globo { /** el `Popup`, el `ContextMenu` o el `ToolTip` */ pub de: Id, pub raiz: Id, pub hwnd: HWND, pub clase: Clase, donde: Donde, dc: HDC, mapa: HBITMAP, puntos: *mut u8, pub tam: (i32, i32), pub en: (i32, i32), quiere: Option<(i32, i32)>, nacido: f64, raton: (i32, i32), fina: bool, visible: bool, opaco: u8, /** la de su pantalla, que puede no ser la de la ventana grande (con el zoom) */ pub escala: f32, /** el menú de la bandeja: en la pantalla del ratón */ solo: bool }
 impl Drop for Globo { fn drop(&mut self) { unsafe { let _ = DestroyWindow(self.hwnd); if !self.dc.is_invalid() { let _ = DeleteDC(self.dc); } if !self.mapa.is_invalid() { let _ = DeleteObject(self.mapa.into()); } } } }
 /// Lo que tarda en aparecer (`Popup.AnimationDelay`).
 const APARECE: f64 = 150.0;
@@ -31,7 +31,7 @@ impl Ventana {
     /// El sitio de un elemento en la pantalla, en píxeles.
     pub fn en_pantalla(&self, id: Id) -> RECT {
         let mut r = self.cajas.get(&id).map_or(Rect::default(), |c| c.sitio); let mut a = Some(id); while let Some(i) = a { if let Some(c) = self.cajas.get(&i) { if let Some(m) = self.a.gira(i, c.sitio) { r = crate::efectos::envuelve(&m, r); } } a = self.a.e(i).padre.filter(|p| !self.a.es(*p, "Popup")); }
-        let o = match self.globo_de(id) { Some(g) => self.globos[g].en, None => { let mut p = POINT::default(); let _ = unsafe { ClientToScreen(self.hwnd, &mut p) }; (p.x, p.y) } }; let e = |v: f32| (v * self.escala).round() as i32;
+        let (o, k) = match self.globo_de(id) { Some(g) => (self.globos[g].en, self.globos[g].escala), None => { let mut p = POINT::default(); let _ = unsafe { ClientToScreen(self.hwnd, &mut p) }; ((p.x, p.y), self.escala) } }; let e = |v: f32| (v * k).round() as i32;
         RECT { left: o.0 + e(r.x), top: o.1 + e(r.y), right: o.0 + e(r.x + r.w), bottom: o.1 + e(r.y + r.h) }
     }
 
@@ -40,10 +40,18 @@ impl Ventana {
         self.cierra_menus(); let n = self.nodo_suelto("ContextMenu", Some(("ItemsSource", crate::listas::enlaza("")))); let id = self.a.crea(&n, None, Some(cosas)); self.abre(id, id, Clase::Menu, donde);
     }
     /// Un menú sin la ventana delante (el del icono de la bandeja): se activa él, para que un clic en cualquier otro sitio lo cierre.
-    pub fn abre_menu_solo(&mut self, cosas: V) { self.abre_menu(cosas, Donde::Raton); let _ = self.pinta(); if let Some(g) = self.globos.last() { let _ = unsafe { SetForegroundWindow(g.hwnd) }; } }
+    pub fn abre_menu_solo(&mut self, cosas: V) { self.abre_menu(cosas, Donde::Raton); if let Some(g) = self.globos.last_mut() { g.solo = true; } let _ = self.pinta(); if let Some(g) = self.globos.last() { let _ = unsafe { SetForegroundWindow(g.hwnd) }; } }
     /// Una ventana pequeña aparte, con esa esquina en la pantalla. Se arrastra por donde no haya nada que pulsar; al pedir que se cierre, `Closed`.
     pub fn abre_ventanita(&mut self, n: &Rc<Nodo>, datos: V, titulo: &str, en: (i32, i32)) -> Id {
         let id = self.a.crea(n, None, Some(datos)); self.abre(id, id, Clase::Fija, Donde::Raton); if let Some(g) = self.globos.last_mut().filter(|g| g.de == id) { g.en = en; unsafe { let _ = SetWindowTextW(g.hwnd, &HSTRING::from(titulo)); } } id
+    }
+    /// La escala de la pantalla en la que está ese punto, con el zoom.
+    pub fn escala_en(&self, (x, y): (i32, i32)) -> f32 { let (mut a, mut b) = (96, 96); let _ = unsafe { GetDpiForMonitor(MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &mut a, &mut b) }; a.max(96) as f32 / 96.0 * self.zoom }
+    // la esquina no se mueve al cambiar de tamaño: si se mirara el centro, entre dos pantallas podría ir y venir. Lo que se abre desde otra va con la suya
+    fn escala_de(&self, g: &Globo) -> f32 {
+        if g.clase == Clase::Fija { let en = g.quiere.unwrap_or(g.en); return self.escala_en((en.0 + 40, en.1 + 40)); } if g.solo { return self.escala_en(g.raton); }
+        let de = match g.donde { Donde::Debajo(q) | Donde::Encima(q) | Donde::Derecha(q) => Some(q), Donde::Raton => self.a.e(g.de).padre.or(self.ayuda.filter(|_| g.clase == Clase::Ayuda)) };
+        de.filter(|q| self.a.vale(*q)).and_then(|q| self.globo_de(q)).map_or(self.escala, |i| self.globos[i].escala)
     }
     pub fn ventanita(&self, id: Id) -> Option<&Globo> { self.globos.iter().find(|g| g.de == id) }
     pub fn mueve_ventanita(&mut self, id: Id, en: (i32, i32)) { if let Some(g) = self.globos.iter_mut().find(|g| g.de == id) { g.quiere = Some(en); } }
@@ -81,7 +89,7 @@ impl Ventana {
         unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, GetWindowLongPtrW(self.hwnd, GWLP_USERDATA)); } let mut p = POINT::default(); let _ = unsafe { GetCursorPos(&mut p) };
         // letra fina de colores solo donde el diseño dice que el fondo es opaco
         let fina = clase != Clase::Ayuda && { let k = self.a.nombres.busca("RenderOptions.ClearTypeHint"); let mut v = vec![raiz]; let mut hay = false; while let Some(i) = v.pop() { if k.is_some_and(|k| self.a.e(i).nodo.atr(k).is_some()) { hay = true; break; } v.extend(&self.a.e(i).hijos); } hay };
-        self.globos.push(Globo { de, raiz, hwnd, clase, donde, dc: HDC::default(), mapa: HBITMAP::default(), puntos: std::ptr::null_mut(), tam: (0, 0), en: (0, 0), quiere: None, nacido: self.ahora(), raton: (p.x, p.y), fina, visible: false, opaco: 0 });
+        self.globos.push(Globo { de, raiz, hwnd, clase, donde, dc: HDC::default(), mapa: HBITMAP::default(), puntos: std::ptr::null_mut(), tam: (0, 0), en: (0, 0), quiere: None, nacido: self.ahora(), raton: (p.x, p.y), fina, visible: false, opaco: 0, escala: self.escala, solo: false });
     }
     // las que el diseño abre y cierra (`IsOpen`)
     fn mira_popups(&mut self) {
@@ -100,9 +108,9 @@ impl Ventana {
         self.mira_popups(); let mut falta = None; let mut i = 0;
         while i < self.globos.len() {
             if !self.a.vale(self.globos[i].de) { self.globos.remove(i); continue; }
-            let raiz = self.globos[i].raiz; if !self.a.vale(raiz) { self.cierra_globo(i); continue; } let zona_max = self.pantalla(&self.globos[i]); let e = self.escala; let max = Tam { w: (zona_max.right - zona_max.left) as f32 / e, h: (zona_max.bottom - zona_max.top) as f32 / e };
+            let raiz = self.globos[i].raiz; if !self.a.vale(raiz) { self.cierra_globo(i); continue; } let zona_max = self.pantalla(&self.globos[i]); let e = self.escala_de(&self.globos[i]); let otra = std::mem::replace(&mut self.globos[i].escala, e) != e; if otra { self.a.cambia(); } let max = Tam { w: (zona_max.right - zona_max.left) as f32 / e, h: (zona_max.bottom - zona_max.top) as f32 / e };
             let mut zona: Option<Rect> = None; let mut mas = |r: Rect| if !r.vacio() { zona = Some(zona.map_or(r, |z| z.une(r))); }; for m in movidos { if self.a.vale(*m) && self.a.cima(*m) == raiz { if let Some(r) = self.a.e(*m).pintada.get() { mas(r); } mas(self.a.huella(&self.cajas, *m)); } }
-            let mide = Mide(&self.letras, &self.album); let mut c = Colocador::nuevo(&mut self.a, &mide, e); c.cajas = std::mem::take(&mut self.cajas); c.bajado = std::mem::take(&mut self.bajado); let q = c.suelto(raiz, max); if let Some(z) = c.zona { mas(z); } self.cajas = std::mem::take(&mut c.cajas); self.bajado = std::mem::take(&mut c.bajado); drop(c);
+            let mide = Mide(&self.letras, &self.album); let mut c = Colocador::nuevo(&mut self.a, &mide, e); c.cajas = std::mem::take(&mut self.cajas); c.bajado = std::mem::take(&mut self.bajado); let q = c.suelto(raiz, max); if let Some(z) = c.zona { mas(z); } if otra { mas(Rect { x: 0.0, y: 0.0, w: q.w, h: q.h }); } self.cajas = std::mem::take(&mut c.cajas); self.bajado = std::mem::take(&mut c.bajado); drop(c);
             let tam = (((q.w * e).ceil() as i32).max(1), ((q.h * e).ceil() as i32).max(1)); let todo = Rect { x: 0.0, y: 0.0, w: q.w, h: q.h };
             if tam != self.globos[i].tam { self.lienzo(i, tam)?; zona = Some(todo); }
             if let Some(z) = zona { let z = z.corta(todo); if !z.vacio() { self.pinta_globo(i, z)?; } }
@@ -121,7 +129,7 @@ impl Ventana {
         let m = CreateDIBSection(None, &bi, DIB_RGB_COLORS, &mut p, None, 0)?; SelectObject(g.dc, m.into()); if !g.mapa.is_invalid() { let _ = DeleteObject(g.mapa.into()); } g.mapa = m; g.puntos = p as *mut u8; g.tam = tam; Ok(())
     } }
     fn pinta_globo(&mut self, i: usize, z: Rect) -> Result<()> { unsafe {
-        let g = &self.globos[i]; let e = self.escala; let dpi = 96.0 * e;
+        let g = &self.globos[i]; let e = g.escala; let dpi = 96.0 * e;
         if self.taller.d.is_none() { let d = self.f2d.CreateDCRenderTarget(&D2D1_RENDER_TARGET_PROPERTIES { r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE, pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED }, dpiX: dpi, dpiY: dpi, ..Default::default() })?; self.letras.como_wpf(&d)?; self.taller.d = Some(d); }
         if g.clase == Clase::Fija && self.taller.album.is_none() { self.taller.album = self.album.otro(self.hwnd).ok(); } let fotos: &dyn Imagenes = match &self.taller.album { Some(a) if g.clase == Clase::Fija => a, _ => &Sin };
         let d = self.taller.d.clone().unwrap(); d.BindDC(g.dc, &RECT { left: 0, top: 0, right: g.tam.0, bottom: g.tam.1 })?; d.SetDpi(dpi, dpi); d.SetTextAntialiasMode(if g.fina { D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE } else { D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE });
@@ -136,8 +144,8 @@ impl Ventana {
     // los menús y las ayudas no tapan la barra de tareas
     fn pantalla(&self, g: &Globo) -> RECT { unsafe { let p = match g.donde { Donde::Raton => POINT { x: g.raton.0, y: g.raton.1 }, Donde::Debajo(q) | Donde::Encima(q) | Donde::Derecha(q) => { let r = if self.a.vale(q) { self.en_pantalla(q) } else { RECT::default() }; POINT { x: r.left, y: r.top } } }; let mut m = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() }; let _ = GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &mut m); if g.clase == Clase::Suelta { m.rcMonitor } else { m.rcWork } } }
     fn coloca_globo(&self, i: usize) -> (i32, i32) {
-        let g = &self.globos[i]; if g.clase == Clase::Fija { return g.quiere.unwrap_or(g.en); } let m = self.pantalla(g); let (w, h) = g.tam; let k = |p: &str| (self.a.nombres.busca(p).and_then(|n| self.a.valor(g.de, n).num()).unwrap_or(0.0) as f32 * self.escala).round() as i32; let (ox, oy) = if self.a.es(g.de, "Popup") { (k("HorizontalOffset"), k("VerticalOffset")) } else { (0, 0) };
-        sitio(g.donde, match g.donde { Donde::Raton => { let alto = if g.clase == Clase::Ayuda { (20.0 * self.escala) as i32 } else { 0 }; RECT { left: g.raton.0, top: g.raton.1, right: g.raton.0, bottom: g.raton.1 + alto } } Donde::Debajo(q) | Donde::Encima(q) | Donde::Derecha(q) => if self.a.vale(q) { self.en_pantalla(q) } else { return g.en } }, (w, h), (ox, oy), m)
+        let g = &self.globos[i]; if g.clase == Clase::Fija { return g.quiere.unwrap_or(g.en); } let m = self.pantalla(g); let (w, h) = g.tam; let k = |p: &str| (self.a.nombres.busca(p).and_then(|n| self.a.valor(g.de, n).num()).unwrap_or(0.0) as f32 * g.escala).round() as i32; let (ox, oy) = if self.a.es(g.de, "Popup") { (k("HorizontalOffset"), k("VerticalOffset")) } else { (0, 0) };
+        sitio(g.donde, match g.donde { Donde::Raton => { let alto = if g.clase == Clase::Ayuda { (20.0 * g.escala) as i32 } else { 0 }; RECT { left: g.raton.0, top: g.raton.1, right: g.raton.0, bottom: g.raton.1 + alto } } Donde::Debajo(q) | Donde::Encima(q) | Donde::Derecha(q) => if self.a.vale(q) { self.en_pantalla(q) } else { return g.en } }, (w, h), (ox, oy), m)
     }
 }
 /// Como WPF: donde se pide y, si no cabe, al otro lado; y nunca fuera de la pantalla.

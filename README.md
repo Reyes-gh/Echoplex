@@ -63,6 +63,20 @@ Las instalaciones existentes (desde la 1.0.1) la encontrarán la próxima vez qu
 
 ## Versiones
 
+### 2.1.1
+- **La ventana ya no se queda en negro o en blanco** al volver de minimizada con Neoplex, maximizada y en una pantalla que no es la principal.
+- **La letra vuelve a marcar la frase que suena** y la sigue como antes, también en la tarjeta de Inicio.
+- **Si la tarjeta gráfica falla o se atasca**, Echoplex sigue sin ella en vez de quedarse pillado a media animación, y lo apunta en `graficos.txt` (en la carpeta de datos).
+- **Ventana pequeña o con mucho zoom**: el panel de la derecha se estrecha en vez de cortarse, y el buscador de arriba no se mete debajo de los botones de la ventana.
+- **Letras de internet**: ya no se elige una con los tiempos mal cuando hay otra que cuadra con la canción. Las guardadas se vuelven a buscar solas.
+- **Las novedades de la versión** se despliegan al pulsarlas, sin tener que mover la rueda.
+- **Neoplex**: al quitarlo o ponerlo, el menú de la izquierda cambia de tamaño sin desbordarse; el buscador de arriba ya no pierde el cursor al escribir; y maximizar vuelve a ofrecer los diseños de ventana de Windows 11.
+- **Bit a bit**: vuelve el menú para elegir el dispositivo, y se recuerda al cerrar.
+- **Varias pantallas con distinta escala**: el mini reproductor y los menús salen con su tamaño.
+- **Ctrl + rueda** cambia otra vez el zoom, y el doble clic en el corazón de una canción ya no la hace sonar.
+- **Títulos** que salían cortados con el zoom por debajo del 100 %.
+- Añadir **varias carpetas** de música a la vez.
+
 ### 2.1.0
 - **Echoplex es ahora un programa nativo**, rehecho entero con el mismo aspecto: se abre antes, ocupa mucha menos memoria y va suave también en PC modestos o sin tarjeta gráfica.
 - **Ya no hace falta instalar .NET**: es un solo `Echoplex.exe`.

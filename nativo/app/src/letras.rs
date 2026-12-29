@@ -18,12 +18,14 @@ pub struct Letras {
     /// La que se ilumina.
     pub activa: Cell<Option<usize>>,
     pub desfase: Cell<f64>,
+    /// La próxima vez se coloca sin deslizarse: se acaba de abrir o la ventana vuelve de no verse.
+    pub directa: Cell<bool>,
     /// De qué petición es lo que se espera.
     turno: Cell<u32>,
 }
 impl Default for Letras {
     fn default() -> Self {
-        Self { lineas: Default::default(), v: RefCell::new(lista(vec![])), estado: Default::default(), de_internet: Cell::new(false), otra_vez: Cell::new(false), activa: Cell::new(None), desfase: Cell::new(0.0), turno: Cell::new(0) }
+        Self { lineas: Default::default(), v: RefCell::new(lista(vec![])), estado: Default::default(), de_internet: Cell::new(false), otra_vez: Cell::new(false), activa: Cell::new(None), desfase: Cell::new(0.0), directa: Cell::new(false), turno: Cell::new(0) }
     }
 }
 
@@ -92,6 +94,12 @@ impl Letras {
     }
 }
 
+/// Dentro de `ms`, la lleva directamente a la línea que suena.
+pub fn coloca(v: &mut Ventana, ms: f64) {
+    app().letras.directa.set(true);
+    v.dentro_de(ms, hora::LETRA);
+}
+
 /// Busca la de la canción que suena: primero la suya y, si se quiere, en internet.
 pub fn pide(v: &mut Ventana) {
     let a = app();
@@ -100,6 +108,10 @@ pub fn pide(v: &mut Ventana) {
     l.pon(None, false);
     *l.estado.borrow_mut() = None;
     v.ya_no(hora::LETRA);
+    // la letra nueva empieza desde arriba
+    if let Some(s) = crate::mando::id(v, "FullLyricsScroll") {
+        v.desliza_en(s, 0.0, 0.0);
+    }
     crate::completa::coloca(v);
     v.a.cambia();
     let Some(n) = a.actual.get() else { return };

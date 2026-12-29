@@ -105,8 +105,22 @@ impl Arbol {
         if v.is_empty() { self.uno(id).vigias = vec![]; return; }
         self.uno(id).vigias = v.into_iter().map(|trigger| Vigia { trigger, puesto: false }).collect(); if !self.con_vigia.contains(&id) { self.con_vigia.push(id); }
     }
+    /// Como `Anim.SmoothOpacity` en C#: una opacidad que llega con un fundido cada vez que cambia (las líneas de la letra).
+    pub(crate) fn apunta_suave(&mut self, id: Id) {
+        if !self.suaves.is_empty() { self.suaves.retain(|x| x.0 != id); } if self.busca(id, self.n.suave).is_some() { self.suaves.push((id, f64::NAN)); }
+    }
+    fn mira_suaves(&mut self) {
+        if self.suaves.is_empty() { return; } let mut v = std::mem::take(&mut self.suaves); v.retain(|x| self.vale(x.0));
+        for (id, antes) in &mut v {
+            let a = self.valor(*id, self.n.suave).num().unwrap_or(1.0); if a == *antes { continue; } let c = Canal::Prop(self.n.opacity);
+            // recién puesta, sin fundido; si hay otro a medias, sigue desde donde vaya
+            if antes.is_nan() || self.de_golpe || !self.animaciones { self.fija(*id, c, Some(a)); } else { self.anima(Guion::nuevo(*id, c, None, a, 420.0, Curva::Seno(Modo::Ambos))); } *antes = a;
+        }
+        v.append(&mut self.suaves); self.suaves = v;
+    }
     /// Mira si algún disparador ha entrado o salido y lanza lo suyo. Solo mira los elementos en los que ha cambiado algo.
     pub fn vigila(&mut self) {
+        self.mira_suaves();
         let ver = self.version(); let ids = std::mem::take(&mut self.con_vigia); let mut quedan = Vec::with_capacity(ids.len());
         for id in ids {
             if !self.vale(id) || self.e(id).vigias.is_empty() { continue; } quedan.push(id);
@@ -164,6 +178,21 @@ mod tests {
     fn monta(x: &str) -> (Arbol, Id) { let mut a = Arbol::nuevo(); let n = Rc::new(crate::xaml::leer(&x.replacen('>', " xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>", 1), &mut a.nombres).unwrap()); let i = a.crea(&n, None, None); (a, i) }
     #[test]
     fn curvas_de_wpf() { for (c, t, v) in [(Curva::Cubica(Modo::Sale), 0.5, 0.875), (Curva::Seno(Modo::Ambos), 0.5, 0.5), (Curva::Exponencial(2.0, Modo::Entra), 0.5, 0.26894), (Curva::Atras(1.0, Modo::Entra), 0.5, -0.375), (Curva::Frena, 0.5, 0.75)] { assert!((c.en(t) - v).abs() < 1e-4, "{c:?} {}", c.en(t)); assert!(c.en(0.0).abs() < 1e-9 && (c.en(1.0) - 1.0).abs() < 1e-9); } }
+    #[test]
+    fn opacidad_suave() {
+        use crate::arbol::Modelo; use std::cell::Cell;
+        struct Linea(Cell<f64>); impl Modelo for Linea { fn dame(&self, p: &str) -> V { if p == "Emphasis" { V::Num(self.0.get()) } else { V::Nada } } }
+        let (mut a, r) = monta("<Grid><TextBlock x:Name='T'><TextBlock.Style><Style TargetType='TextBlock'><Setter Property='local:Anim.SmoothOpacity' Value='{Binding Emphasis}'/></Style></TextBlock.Style></TextBlock></Grid>");
+        let l = Rc::new(Linea(Cell::new(0.4))); a.uno(r).datos = Some(V::Modelo(l.clone())); a.cambia(); let t = a.con_nombre(r, "T").unwrap(); let o = a.n.opacity; let ve = |a: &Arbol| a.valor(t, o).num().unwrap();
+        // recién creada, sin fundido
+        a.vigila(); assert!(!a.animando()); assert_eq!(ve(&a), 0.4);
+        // al activarse, 420 ms con seno; a la mitad del tiempo, la mitad del camino
+        l.0.set(1.0); a.cambia(); a.vigila(); a.avanza(1000.0); a.avanza(1210.0); assert!((ve(&a) - 0.7).abs() < 1e-6);
+        // si cambia a medias, sigue desde donde va
+        l.0.set(0.55); a.cambia(); a.vigila(); a.avanza(1210.0); assert!((ve(&a) - 0.7).abs() < 1e-6); assert_eq!(a.avanza(1700.0), None); assert_eq!(ve(&a), 0.55);
+        // la ventana vuelve de no verse: ya
+        a.de_golpe = true; l.0.set(1.0); a.cambia(); a.vigila(); assert!(!a.animando()); assert_eq!(ve(&a), 1.0);
+    }
     #[test]
     fn entra_sale_y_se_queda() {
         let (mut a, r) = monta("<Grid><Button x:Name='B'><Button.Template><ControlTemplate><Border x:Name='C' Opacity='0'><Border.RenderTransform><TransformGroup><ScaleTransform/><TranslateTransform Y='6'/></TransformGroup></Border.RenderTransform></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='C' Storyboard.TargetProperty='Opacity' To='1' Duration='0:0:0.1'/><DoubleAnimation Storyboard.TargetName='C' Storyboard.TargetProperty='(UIElement.RenderTransform).(TranslateTransform.Y)' To='0' Duration='0:0:0.2'/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='C' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.1'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template></Button></Grid>");

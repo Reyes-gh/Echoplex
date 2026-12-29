@@ -183,6 +183,8 @@ impl Pintor<'_> {
         // el radio de WPF son tres desviaciones
         let e = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?; e.SetInput(0, b, true); e.SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION.0 as u32, D2D1_PROPERTY_TYPE_FLOAT, &(radio / 3.0).to_ne_bytes())?; Ok(e)
     } }
+    /// Un hueco para una foto que no hay: no se ve nada, así que tampoco da sombra.
+    fn sin_foto(&self, id: Id) -> bool { matches!(self.v(id, "Background"), V::Nodo(n) if self.a.nombres.texto(n.tipo) == "ImageBrush" && self.atr(id, &n, "ImageSource").is_none_or(|v| v.vacio())) && self.a.e(id).hijos.is_empty() && self.v(id, "BorderBrush").vacio() }
     fn guarda_capa(&self, id: Id) -> bool { use crate::{anima::{Canal, Mov}, propios::{Propio, Que}}; let Some(c) = self.cajas.get(&id) else { return false }; let q = self.a.huella_dentro(self.cajas, id); self.a.animado(id, &Canal::Mov(Mov::Borroso)).is_some() && q.w * q.h <= 3.0 * c.sitio.w * c.sitio.h && !matches!(self.propios.borrow().cosas.get(&id), Some(Propio { que: Que::Foto(_), .. })) }
     /// Cuántos de esos hijos no se ven por tener delante a `Arbol::delante`, del todo opaco y tapando la zona.
     fn tapados(&self, id: Id, hijos: &[Id]) -> usize {
@@ -247,7 +249,7 @@ impl Pintor<'_> {
                 let mut m = Matrix3x2::default(); dc.GetTransform(&mut m); dc.SetTransform(&(Matrix3x2::scale(mitad, mitad) * Matrix3x2::translation(q.x, q.y) * m)); dc.DrawImage(&f.GetOutput()?, None, None, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_OVER); dc.SetTransform(&m); Ok(())
             }
             Efecto::Sombra { radio, x, y, op: fuerza } => {
-                if !todo.corta(self.zona).vacio() {
+                if !todo.corta(self.zona).vacio() && !self.sin_foto(id) {
                     let esq = cuatro(&self.v(id, "CornerRadius").texto()).unwrap_or_default(); let forma = matches!(self.a.nombres.texto(self.a.e(id).nodo.tipo), "Border" | "Ellipse") && (self.a.nombres.texto(self.a.e(id).nodo.tipo) == "Ellipse" || !matches!(self.v(id, "Background"), V::Nada)); let clave = ((r.w * k).round() as u32, (r.h * k).round() as u32, [esq.0, esq.1, esq.2, esq.3].map(f32::to_bits), if forma { self.a.e(id).nodo.tipo.0 as u32 } else { u32::MAX - id.0 }, [radio.to_bits(), fuerza.to_bits(), k.to_bits()]);
                     let hay = if forma { self.sombras.borrow().get(&clave).cloned() } else { None }; let (b, q) = if let Some(x) = hay { x } else {
                         // la sombra solo depende de la forma, no de lo que haya dentro
@@ -310,20 +312,20 @@ impl Pintor<'_> {
             }
             "TextBlock" => {
                 let (t, l) = (self.a.texto(id), self.a.letra(id)); if t.is_empty() { return Ok(()); }
-                let p = cuatro(&self.v(id, "Padding").texto()).unwrap_or_default(); let (w, h) = ((r.w - p.0 - p.2).max(0.0), (r.h - p.1 - p.3).max(0.0));
+                let p = cuatro(&self.v(id, "Padding").texto()).unwrap_or_default(); let (w, h) = ((r.w - p.0 - p.2).max(0.0), (r.h - p.1 - p.3).max(0.0)); let medio = crate::medir::medio_pixel(self.escala());
                 let parte = matches!(&*self.v(id, "TextWrapping").texto(), "Wrap" | "WrapWithOverflow"); let (lado, raya, corta) = (self.v(id, "TextAlignment").texto(), &*self.v(id, "TextDecorations").texto() == "Underline", matches!(&*self.v(id, "TextTrimming").texto(), "CharacterEllipsis" | "WordEllipsis"));
                 let tr = self.a.trozos(id); let clave = { use std::hash::{Hash, Hasher}; let mut k = crate::rapido::Mezcla::default(); (&*t, &*l.fuente, l.tam.to_bits(), &*l.peso, l.cursiva, l.linea.map(|x| (x.0.to_bits(), x.1)), w.to_bits(), h.to_bits(), parte, &*lado, raya, corta).hash(&mut k); k.finish() };
                 let hay = if tr.is_empty() { self.letras.dispuestos.borrow().get(&clave).cloned() } else { None };
                 let d = if let Some(d) = hay { d } else {
                     let mut d = self.letras.dispone(&t, &l, w, h, parte)?; self.letras.viste(&d, &l, &tr)?;
                     // el ancho ya viene redondeado: que eso no le haga partir una línea más
-                    if parte { let mut m = DWRITE_TEXT_METRICS::default(); d.GetMetrics(&mut m)?; if m.height > h + 1.0 { let e = self.letras.dispone(&t, &l, w + 0.51, h, parte)?; self.letras.viste(&e, &l, &tr)?; let alto = m.height; e.GetMetrics(&mut m)?; if m.height < alto { d = e; } } }
+                    if parte { let mut m = DWRITE_TEXT_METRICS::default(); d.GetMetrics(&mut m)?; if m.height > h + 1.0 { let e = self.letras.dispone(&t, &l, w + medio, h, parte)?; self.letras.viste(&e, &l, &tr)?; let alto = m.height; e.GetMetrics(&mut m)?; if m.height < alto { d = e; } } }
                     for (a, n, _, h) in &tr { if let V::Nada = self.a.valor(*h, self.a.n.foreground) { continue; } if let Some(b) = self.pincel(*h, &self.a.valor(*h, self.a.n.foreground), r) { d.SetDrawingEffect(&b, DWRITE_TEXT_RANGE { startPosition: *a, length: *n })?; } }
                     d.SetTextAlignment(match &*lado { "Center" => DWRITE_TEXT_ALIGNMENT_CENTER, "Right" => DWRITE_TEXT_ALIGNMENT_TRAILING, _ => DWRITE_TEXT_ALIGNMENT_LEADING })?;
-                    // por menos de medio píxel (el redondeo) no se corta
-                    let mut m = DWRITE_TEXT_METRICS::default(); d.GetMetrics(&mut m)?; let justo = !parte && m.width <= w + 0.51;
+                    // por menos de medio píxel de la pantalla (el redondeo) no se corta: con la interfaz reducida es más de medio punto
+                    let mut m = DWRITE_TEXT_METRICS::default(); d.GetMetrics(&mut m)?; let justo = !parte && m.width <= w + medio;
                     if raya { d.SetUnderline(true, DWRITE_TEXT_RANGE { startPosition: 0, length: u32::MAX })?; }
-                    if !justo && corta { d.SetMaxWidth(w + 0.51)?; let s = self.letras.f.CreateEllipsisTrimmingSign(&d)?; d.SetTrimming(&DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() }, &s)?; }
+                    if !justo && corta { d.SetMaxWidth(w + medio)?; let s = self.letras.f.CreateEllipsisTrimmingSign(&d)?; d.SetTrimming(&DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() }, &s)?; }
                     if tr.is_empty() { let mut c = self.letras.dispuestos.borrow_mut(); if c.len() > 600 { c.clear(); } c.insert(clave, d.clone()); } d
                 };
                 let tinta = match self.a.valor(id, self.a.n.foreground) { V::Nada => V::from("Black"), v => v };

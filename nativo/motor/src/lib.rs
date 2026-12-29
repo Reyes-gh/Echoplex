@@ -10,7 +10,7 @@ pub mod entrada;
 pub mod fotos;
 pub mod gestos;
 pub mod globos;
-pub mod propios;
+pub mod propios; pub mod tarjeta;
 pub mod rapido;
 pub mod trazo;
 pub mod valor;

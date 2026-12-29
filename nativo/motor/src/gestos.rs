@@ -15,7 +15,7 @@ pub type Capas = std::cell::RefCell<crate::rapido::Tabla<Id, Capa>>;
 /// Pinta el procesador: lo borroso, a menos resolución.
 pub(crate) static SIN_TARJETA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 #[derive(Default)]
-pub(crate) struct Gestos { azar: u64, estilo: Option<Estilo>, entra: Option<Vec<Anim>>, pagina: f64, tarjeta: (f64, u32), brillo: Option<(V, ID2D1Bitmap)>, /** un destello cuya portada aún no ha llegado */ espera: Option<(Id, V, Id, f64)>, desliza: Option<Desliza> }
+pub(crate) struct Gestos { azar: u64, estilo: Option<Estilo>, entra: Option<Vec<Anim>>, pagina: f64, tarjeta: (f64, u32), sin_vuelo: f64, brillo: Option<(V, ID2D1Bitmap)>, /** un destello cuya portada aún no ha llegado */ espera: Option<(Id, V, Id, f64)>, desliza: Option<Desliza> }
 
 struct Desliza { id: Id, de: f64, a: f64, desde: f64, ms: f64, puesto: f64 }
 impl Gestos { pub fn suelta(&mut self) { self.brillo = None; } }
@@ -87,9 +87,15 @@ impl Ventana {
 
     /// Ha cambiado la canción: la portada de la barra da la vuelta y su aro suelta luz.
     pub fn voltea(&mut self, portada: Id, aro: Id) { if !self.se_anima() || !self.a.visible(portada) { return; } let (v, l) = transicion::volteo(); self.lanza(portada, &v); self.lanza(aro, &l); }
+    /// Cambian las columnas: las tarjetas que se vuelven a crear por eso aparecen sin vuelo.
+    pub fn recoloca_tarjetas(&mut self) { self.gestos.sin_vuelo = self.ahora() + 400.0; }
+    /// Para lo que se esté moviendo en ese elemento, y se queda como está.
+    pub fn quieto(&mut self, id: Id) { self.a.guiones.retain(|g| g.id != id); }
+    /// Lo que ocupa su texto en seminegrita, sin cortar.
+    pub fn ancho_en_negrita(&self, id: Id) -> f64 { let mut l = self.a.letra(id); l.peso = "SemiBold".into(); crate::medir::Medidas::texto(&*self.letras, &self.a.texto(id), &l, crate::medir::SIN_LIMITE).w as f64 }
     /// Una tarjeta recién creada entra volando, una detrás de otra. Las que no se ven, no.
     pub fn entra_tarjeta(&mut self, id: Id) {
-        if !self.se_anima() || self.fuera_de_vista(id) { return; } let t = self.ahora(); if t - self.gestos.tarjeta.0 > 250.0 { self.gestos.tarjeta.1 = 0; } let ret = self.gestos.tarjeta.1.min(12) as f64 * 32.0; self.gestos.tarjeta = (t, self.gestos.tarjeta.1 + 1);
+        if !self.se_anima() || self.ahora() < self.gestos.sin_vuelo || self.fuera_de_vista(id) { return; } let t = self.ahora(); if t - self.gestos.tarjeta.0 > 250.0 { self.gestos.tarjeta.1 = 0; } let ret = self.gestos.tarjeta.1.min(12) as f64 * 32.0; self.gestos.tarjeta = (t, self.gestos.tarjeta.1 + 1);
         let (x, y, g, e) = ((self.azar() - 0.5) * 90.0, 40.0 + self.azar() * 50.0, (self.azar() - 0.5) * 28.0, 0.78 + self.azar() * 0.1); self.funde(id, 0.0, 1.0, 320.0, ret, EASE); self.mueve(id, Mov::X, x, 0.0, 640.0, ret, SEDA); for (m, de, a) in [(Mov::Y, y, 0.0), (Mov::Giro, g, 0.0), (Mov::EscalaX, e, 1.0), (Mov::EscalaY, e, 1.0)] { self.mueve(id, m, de, a, 640.0, ret, SALTO); }
     }
     fn fuera_de_vista(&self, id: Id) -> bool { let mut a = self.a.e(id).padre; while let Some(i) = a { if self.a.es(i, "ScrollViewer") { return match (self.cajas.get(&i), self.cajas.get(&id)) { (Some(v), Some(c)) => v.sitio.h > 0.0 && (c.sitio.y >= v.sitio.y + v.sitio.h || c.sitio.y + c.sitio.h <= v.sitio.y), _ => false }; } a = self.a.e(i).padre; } false }
@@ -109,6 +115,8 @@ impl Ventana {
     /// Oscurece un poco la ventana mientras Ajustes está abierto, y la aclara al cerrarlo.
     pub fn oscurece(&mut self, velo: Id, si: bool) { let v = self.a.n.visibility; let o = self.a.n.opacity; let hasta = if si { 0.25 } else { 0.0 }; if !self.se_anima() { self.a.fija(velo, Canal::Prop(o), Some(hasta)); self.a.pon(velo, v, if si { "Visible" } else { "Collapsed" }.into()); return; } self.a.pon(velo, v, "Visible".into()); self.citas.retain(|c| c.1 != crate::entrada::Cita::Quita(velo)); let ms = if si { 260.0 } else { 180.0 }; self.a.anima(Guion::nuevo(velo, Canal::Prop(o), None, hasta, ms, if si { EASE } else { Curva::Cubica(Modo::Entra) })); if !si { let t = self.ahora() + ms + 20.0; self.citas.push((t, crate::entrada::Cita::Quita(velo))); } }
     /// Baja hasta `y` con suavidad. Si alguien mueve la barra o la rueda mientras, manda él.
-    pub fn desliza_a(&mut self, c: Id, y: f64) { self.gestos.desliza = None; let de = self.bajado.get(&c).map_or(0.0, |b| b.1); let a = y.clamp(0.0, self.a.valor(c, self.a.n.max_y).num().unwrap_or(0.0)); let d = (a - de).abs(); if !self.se_anima() || d < 2.0 { self.baja_a(c, a); return; } let t = self.ahora(); self.gestos.desliza = Some(Desliza { id: c, de, a, desde: t, ms: (180.0 + d / 8.0).clamp(220.0, 420.0), puesto: de }); self.citas.retain(|c| c.1 != crate::entrada::Cita::Desliza); self.citas.push((t, crate::entrada::Cita::Desliza)); }
+    pub fn desliza_a(&mut self, c: Id, y: f64) { let d = (y - self.bajado.get(&c).map_or(0.0, |b| b.1)).abs(); self.desliza_en(c, y, (180.0 + d / 8.0).clamp(220.0, 420.0)); }
+    /// Lo mismo, en `ms` (0: ya).
+    pub fn desliza_en(&mut self, c: Id, y: f64, ms: f64) { self.gestos.desliza = None; let de = self.bajado.get(&c).map_or(0.0, |b| b.1); let a = y.clamp(0.0, self.a.valor(c, self.a.n.max_y).num().unwrap_or(0.0)); let d = (a - de).abs(); if !self.se_anima() || d < 0.5 || ms <= 0.0 { self.baja_a(c, a); return; } let t = self.ahora(); self.gestos.desliza = Some(Desliza { id: c, de, a, desde: t, ms, puesto: de }); self.citas.retain(|c| c.1 != crate::entrada::Cita::Desliza); self.citas.push((t, crate::entrada::Cita::Desliza)); }
     pub(crate) fn sigue_deslizando(&mut self) { let t = self.ahora(); let Some(mut d) = self.gestos.desliza.take() else { return }; if !self.a.vale(d.id) || self.bajado.get(&d.id).map_or(0.0, |b| b.1) != d.puesto { return; } let p = ((t - d.desde) / d.ms).clamp(0.0, 1.0); d.puesto = d.de + (d.a - d.de) * EASE.en(p); self.baja_a(d.id, d.puesto); if p < 1.0 { self.citas.push((t + self.periodo, crate::entrada::Cita::Desliza)); self.gestos.desliza = Some(d); } }
 }

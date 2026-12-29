@@ -106,6 +106,24 @@ fn conectar_cuentas() {
     assert_eq!(Scrobbler::listenbrainz_validate(&n, "malo", &ct).unwrap_err(), "ListenBrainz no reconoce ese token.");
 }
 
+/// Una letra con los tiempos mal, subida en muchos discos, pierde contra las que ha hecho gente distinta y van a la vez.
+#[test]
+fn letra_a_destiempo() {
+    let lrc = |f: &dyn Fn(usize) -> f64| (0..20).map(|i| (f(i), i)).map(|(t, i)| format!("[{:02}:{:05.2}] frase inventada {i}", (t / 60.0) as u32, t % 60.0)).collect::<Vec<_>>().join("\n");
+    let hand = |i: usize, k: usize| 10.0 + i as f64 * 7.0 + ((i * k) % 9) as f64 * 0.12;
+    let (one, two) = (lrc(&|i| hand(i, 5)), lrc(&|i| hand(i, 7)));
+    let wrong = |d: f64| lrc(&|i| d + if i < 3 { 10.0 + i as f64 * 7.0 } else { 40.0 + i as f64 * 7.0 });
+    let rec = |id: u32, album: &str, duration: f64, text: &str| json!({ "id": id, "trackName": "Tema Falso", "albumName": album, "duration": duration, "syncedLyrics": text });
+    let bad = |id: u32| rec(id, "Disco Uno", 180.0, &wrong(id as f64 / 100.0));
+    let choose = |pool: Vec<Value>| crate::lyrics::best(&pool, "Tema Falso", "Disco Uno", Some(180.0)).unwrap().text.unwrap().to_string();
+    // la que confirma puede durar un poco más: basta con que lo haga como la elegida
+    assert_eq!(choose(vec![bad(1), bad(2), bad(3), rec(4, "Otro", 181.5, &one), rec(5, "Otro más", 183.0, &two)]), one);
+    // una sola contra ella no demuestra nada, y sus copias tampoco
+    assert_eq!(choose(vec![bad(1), rec(4, "Otro", 181.5, &one), rec(5, "Otro más", 181.5, &one)]), wrong(0.01));
+    // sin nada con qué comparar, como siempre
+    assert_eq!(choose(vec![rec(4, "Otro", 180.0, &one), rec(5, "Disco Uno", 180.0, &two)]), two);
+}
+
 #[test]
 fn letras_con_lrclib_saturado() {
     let turn = Arc::new(AtomicUsize::new(0));

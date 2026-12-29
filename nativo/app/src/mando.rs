@@ -141,6 +141,9 @@ fn pon_pagina(v: &mut Ventana, p: Rc<Pag>, anima: bool) {
         Cuerpo::Canciones(c) if c.p.clase == Clase::Carpeta => c.p.carpeta.filter(|c| *c != TODA).map(|c| a.con_biblioteca(|b| b.ruta_carpeta(c))),
         _ => None,
     };
+    // el buscador de arriba va con la página: lo que se busca en ella o, en otra, nada
+    let q = if let Cuerpo::Buscar(s) = &p.cuerpo { t(&*s.texto.borrow()) } else { t("") };
+    a.extra.borrow_mut().insert("TopSearch", q);
     arbol::marca(a, carpeta.as_deref());
     *a.pagina.borrow_mut() = Some(p);
     v.a.cambia();
@@ -228,6 +231,9 @@ pub fn al_album(v: &mut Ventana, n: u32) {
 }
 pub fn busca(v: &mut Ventana) {
     if app().arriba() && let Some(c) = id(v, "TopSearchBox") {
+        if app().pag().is_none_or(|p| p.destino != Destino::Buscar) {
+            ve_a(v, Destino::Buscar);
+        }
         v.enfoca(Some(c));
         v.selecciona_todo(c);
         return;
@@ -246,7 +252,10 @@ pub fn busca_arriba(v: &mut Ventana, q: &str) {
         if q.trim().is_empty() {
             return;
         }
+        // lo escrito se queda: abrir la página lo vaciaría, y ya puede haber más letras que en `q`
+        let escrito = app().extra.borrow().get("TopSearch").cloned();
         ve_a(v, Destino::Buscar);
+        app().extra.borrow_mut().insert("TopSearch", escrito.unwrap_or_else(|| t(q)));
     }
     if let Some(p) = app().pag() {
         p.busca(q);
@@ -301,7 +310,7 @@ pub fn pestana(v: &mut Ventana, cual: &str, si: bool) {
     });
     v.a.cambia();
     if cual == "lyrics" {
-        v.dentro_de(0.0, hora::LETRA);
+        crate::letras::coloca(v, 0.0);
     }
 }
 
@@ -458,18 +467,25 @@ fn nombre_de_carpeta(r: &str) -> String {
     if r == RUTA_TODA { "Toda tu música".into() } else { app().con_biblioteca(|b| b.buscar_carpeta(r).map(|c| b.nombre_visible(c))).unwrap_or_else(|| datos::rutas::nombre(r).into()) }
 }
 pub fn anade_raiz(v: &mut Ventana) {
-    elige(v, Elige::Carpeta("Elige la carpeta donde tienes tu música"), |v, f| {
+    elige(v, Elige::Carpetas("Añade carpetas de música"), |v, f| {
         let a = app();
-        let f = datos::rutas::normalizar(&f);
-        let raices = a.ajustes.borrow().music_roots.clone();
-        if raices.iter().any(|r| iguales(r, &f) || datos::rutas::dentro(&f, r)) {
+        let mut raices = a.ajustes.borrow().music_roots.clone();
+        let mut hay = false;
+        for f in f.split('\n').map(datos::rutas::normalizar) {
+            if raices.iter().any(|r| iguales(r, &f) || datos::rutas::dentro(&f, r)) {
+                continue;
+            }
+            raices.retain(|r| !datos::rutas::dentro(r, &f));
+            raices.push(f);
+            hay = true;
+        }
+        if !hay {
             return toast_de(v, "Esa carpeta ya está en tu biblioteca", 4.0);
         }
-        let nuevas: Vec<String> = raices.into_iter().filter(|r| !datos::rutas::dentro(r, &f)).chain([f.clone()]).collect();
         a.falta_carpeta.set(false);
         a.escaneando.set(true);
         *a.estado.borrow_mut() = "Cargando tu biblioteca…".into();
-        a.cambia_ajustes(|x| x.music_roots = nuevas);
+        a.cambia_ajustes(|x| x.music_roots = raices);
         toast_de(v, "Leyendo la carpeta…", 4.0);
     });
 }
@@ -616,7 +632,8 @@ pub fn copia(v: &Ventana, x: &str) -> bool {
 
 type Filtros = Vec<(&'static str, &'static str)>;
 enum Elige {
-    Carpeta(&'static str),
+    /// Una o varias, cada una en su línea.
+    Carpetas(&'static str),
     Abrir(&'static str, Filtros),
     Guardar(&'static str, String, Filtros),
 }
@@ -635,11 +652,11 @@ unsafe fn pide(h: HWND, que: Elige) -> windows::core::Result<String> {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         let clase = if matches!(que, Elige::Guardar(..)) { &FileSaveDialog } else { &FileOpenDialog };
         let d: IFileDialog = CoCreateInstance(clase, None, CLSCTX_INPROC_SERVER)?;
-        let (titulo, filtros) = match &que { Elige::Carpeta(x) => (x, &vec![]), Elige::Abrir(x, f) | Elige::Guardar(x, _, f) => (x, f) };
+        let (titulo, filtros) = match &que { Elige::Carpetas(x) => (x, &vec![]), Elige::Abrir(x, f) | Elige::Guardar(x, _, f) => (x, f) };
         d.SetTitle(&HSTRING::from(*titulo))?;
         let mut op = d.GetOptions()? | FOS_FORCEFILESYSTEM;
-        if matches!(que, Elige::Carpeta(_)) {
-            op |= FOS_PICKFOLDERS;
+        if matches!(que, Elige::Carpetas(_)) {
+            op |= FOS_PICKFOLDERS | FOS_ALLOWMULTISELECT;
         }
         d.SetOptions(op)?;
         let x: Vec<_> = filtros.iter().map(|(a, b)| (HSTRING::from(*a), HSTRING::from(*b))).collect();
@@ -652,10 +669,18 @@ unsafe fn pide(h: HWND, que: Elige) -> windows::core::Result<String> {
             d.SetDefaultExtension(w!("m3u8"))?;
         }
         d.Show(Some(h))?;
-        let p = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
-        let s = p.to_string().unwrap_or_default();
-        CoTaskMemFree(Some(p.0 as _));
-        Ok(s)
+        let ruta = |x: IShellItem| {
+            let p = x.GetDisplayName(SIGDN_FILESYSPATH)?;
+            let s = p.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(p.0 as _));
+            windows::core::Result::Ok(s)
+        };
+        if matches!(que, Elige::Carpetas(_)) {
+            let v = windows::core::Interface::cast::<IFileOpenDialog>(&d)?.GetResults()?;
+            let v: Vec<String> = (0..v.GetCount()?).filter_map(|i| ruta(v.GetItemAt(i).ok()?).ok()).collect();
+            return Ok(v.join("\n"));
+        }
+        ruta(d.GetResult()?)
     }
 }
 
@@ -696,7 +721,7 @@ pub fn animaciones(v: &mut Ventana) {
     v.a.animaciones = si;
     v.a.cambia();
     crate::luces(v);
-    if crate::completa::abierta() { crate::completa::otra_vez(v); }
+    crate::completa::otra_vez(v);
     toast(v, if si { "Animaciones activadas" } else { "Animaciones desactivadas" });
 }
 pub fn zoom(v: &mut Ventana, z: f64, avisa: bool) {
@@ -707,6 +732,7 @@ pub fn zoom(v: &mut Ventana, z: f64, avisa: bool) {
         toast_de(v, format!("Zoom {:.0} %{m}", z * 100.0), 1.6);
     }
     v.pon_zoom(z as f32);
+    crate::marco::cabe(v);
 }
 pub fn atajos(v: &mut Ventana) {
     informa(v, "Atajos de teclado", "Espacio\tReproducir / pausa\nCtrl+→ / Ctrl+←\tSiguiente / anterior\nCtrl+↑ / Ctrl+↓\tVolumen\nCtrl+S\tAleatorio\nCtrl+R\tRepetir (no / todo / una)\nCtrl+L\tFavorita la canción actual\nCtrl+K\tBuscar\nCtrl+F\tFiltrar la lista actual\nCtrl+Q\tCola\nCtrl+N\tNueva playlist\nCtrl+D\tTema claro / oscuro\nCtrl+E\tAnimaciones sí / no\nCtrl+,\tAjustes\nCtrl + / Ctrl −\tZoom (Ctrl+0: 100 %)\nAlt+← / Alt+→\tAtrás / adelante\nBotones laterales del ratón\tAtrás / adelante\nSupr\tQuitar de la playlist\nEnter\tReproducir la canción seleccionada");
@@ -749,6 +775,27 @@ pub fn despierta(v: &mut Ventana) {
     app().sueno.set(None);
     app().extra.borrow_mut().remove("SleepText");
     toast(v, "Temporizador desactivado");
+}
+/// Ya se ha parado al acabar la canción: el temporizador se apaga.
+pub fn sueno_cumplido() {
+    if matches!(app().sueno.get(), Some(Sueno::AlAcabar)) {
+        app().sueno.set(None);
+        app().extra.borrow_mut().remove("SleepText");
+    }
+}
+/// La salida bit a bit por ese dispositivo, o ninguna. Se recuerda.
+pub fn bit_a_bit(v: &mut Ventana, cual: Option<String>) {
+    let a = app();
+    let si = cual.is_some();
+    let cual = cual.or_else(|| a.ajustes.borrow().exclusive_device_id.clone());
+    a.rep.poner_exclusivo(si, cual.clone());
+    a.cambia_ajustes(|x| (x.exclusive_mode, x.exclusive_device_id) = (si, cual));
+    if !si {
+        toast(v, "Salida bit a bit desactivada");
+    }
+}
+pub fn panel_de_sonido() {
+    lanza("control.exe", Some("mmsys.cpl".into()));
 }
 pub fn tic_sueno(v: &mut Ventana) {
     let a = app();

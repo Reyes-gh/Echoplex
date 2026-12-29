@@ -1,5 +1,5 @@
 //! Letras de LRCLIB (lrclib.net): gratis, sin clave y con tiempos por línea. Solo se usa si el usuario lo activa. Por canción
-//! solo se envían artista, título, álbum y duración. Lo encontrado (o que no hay nada) se guarda en la carpeta `lyrics5` de
+//! solo se envían artista, título, álbum y duración. Lo encontrado (o que no hay nada) se guarda en la carpeta `lyrics6` de
 //! los datos para no volver a preguntar; nunca se escribe en la carpeta de música.
 
 use crate::NetError;
@@ -77,10 +77,14 @@ impl OnlineLyricsService {
         Arc::new(OnlineLyricsService { net, pending: Mutex::default() })
     }
 
-    /// «lyrics5»: las guardadas con la búsqueda de antes (que a veces cogía la letra de otra versión o una mal sincronizada) se
-    /// vuelven a buscar.
+    /// «lyrics6»: las guardadas con la búsqueda de antes (que a veces cogía una con los tiempos mal) se vuelven a buscar; hasta
+    /// que haya respuesta se usa la que había en «lyrics5».
     pub fn cache_dir(&self) -> PathBuf {
-        self.net.file("lyrics5")
+        self.net.file("lyrics6")
+    }
+
+    fn old_file(&self, key: &str) -> PathBuf {
+        self.net.file("lyrics5").join(format!("{key}.lrc"))
     }
 
     fn file(&self, key: &str, ext: &str) -> PathBuf {
@@ -156,6 +160,9 @@ impl OnlineLyricsService {
             stale = Some(text); // más reciente que un texto caducado
             stale_partial = true;
         }
+        if stale.is_none() && !none.exists() {
+            stale = read_text(&self.old_file(key)).ok();
+        }
         if stale.is_none() && fresh_since(&none).is_some() {
             let instrumental = read_text(&none).is_ok_and(|t| t.trim() == "instrumental");
             return OnlineLyrics { instrumental, ..Default::default() };
@@ -208,6 +215,7 @@ impl OnlineLyricsService {
         for ext in [".none", ".txt", ".lrc", ".part"] {
             let _ = std::fs::remove_file(self.file(&key, ext));
         }
+        let _ = std::fs::remove_file(self.old_file(&key));
     }
 
     /// La mejor letra: se pregunta por la exacta y por canción + álbum + artista, canción + álbum, canción + artista, canción
@@ -401,6 +409,42 @@ pub(crate) fn impossible(events: &[(f64, &str)], duration: Option<f64>) -> usize
     count
 }
 
+/// Lo que se apartan entre sí como mucho dos copias de los mismos tiempos (o corridas todas lo mismo), en segundos. Medido con
+/// las 46 letras de una canción: las copias, hasta 0,04; las que ha puesto a mano gente distinta, 0,19 o más.
+const COPY_SPREAD: f64 = 0.1;
+
+/// Cómo son los tiempos de una letra al lado de los de otra: `None` si no tienen en común ni la mitad de las líneas; si no, si
+/// van a la vez y si una es copia de la otra.
+fn versus(a: &[(f64, &str)], b: &[(f64, &str)]) -> Option<(bool, bool)> {
+    // cada línea por su texto y cuántas veces ha salido ya
+    let keyed = |e: &[(f64, &str)]| {
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        let mut lines = HashMap::new();
+        for &(t, text) in e {
+            let k = letters(&strip_brackets(text, &[("(", ")")], ""));
+            if !k.is_empty() {
+                let n = seen.entry(k.clone()).or_default();
+                lines.insert((k, *n), t);
+                *n += 1;
+            }
+        }
+        lines
+    };
+    let (a, b) = (keyed(a), keyed(b));
+    let diffs: Vec<f64> = a.iter().filter_map(|(k, t)| Some(t - b.get(k)?)).collect();
+    if diffs.is_empty() || diffs.len() * 2 < a.len().min(b.len()) {
+        return None;
+    }
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    let shift = median(&mut diffs.clone());
+    let apart = median(&mut diffs.iter().map(|d| d.abs()).collect());
+    let spread = median(&mut diffs.iter().map(|d| (d - shift).abs()).collect());
+    Some((apart <= DURATION_TOLERANCE, spread < COPY_SPREAD))
+}
+
 fn field<'a>(rec: &'a Value, name: &str) -> Option<&'a str> {
     rec.get(name)?.as_str().filter(|t| !t.trim().is_empty())
 }
@@ -408,6 +452,8 @@ fn field<'a>(rec: &'a Value, name: &str) -> Option<&'a str> {
 /// La mejor entre todas las encontradas. Solo cuentan las del mismo título (sin paréntesis ni coletilla tras « - »: una
 /// versión con apellido es otra canción) y la misma duración, con la tolerancia de LRCLIB (sin duración no se sabe de qué
 /// versión es). Sincronizada siempre que haya alguna, y de ellas la que menos líneas imposibles tiene ([`impossible`]); luego
+/// las que no van a destiempo de dos que ha hecho gente distinta y van a la vez (en LRCLIB hay letras con los tiempos de media
+/// canción mal, subidas en muchos discos: la mayoría no sirve de prueba, porque son copias); luego
 /// la del mismo álbum y luego la que llega más lejos en la canción (en LRCLIB está la letra de la versión corta subida con la
 /// duración de la larga, que se queda a medias). Si no, el texto sin tiempos.
 pub(crate) fn best(pool: &[Value], title: &str, album: &str, duration: Option<f64>) -> Option<OnlineLyrics> {
@@ -431,12 +477,29 @@ pub(crate) fn best(pool: &[Value], title: &str, album: &str, duration: Option<f6
             let events = events(text);
             // el segundo de la última línea con texto
             let last = events.iter().rev().find(|e| !e.1.is_empty())?.0;
-            (last > 0.0).then(|| (impossible(&events, duration), other, last, diff, text))
+            (last > 0.0).then(|| (impossible(&events, duration), false, other, last, diff, text))
         })
         .collect();
-    synced.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.total_cmp(&a.2)).then(a.3.total_cmp(&b.3)));
+    if synced.len() > 1 {
+        // las que confirman: del mismo título y lo que duran, con la tolerancia, como la que se confirma
+        let long = |r: &Value| r.get("duration").and_then(Value::as_f64).unwrap_or(f64::MAX);
+        let mut seen = HashSet::new();
+        let all: Vec<_> = pool
+            .iter()
+            .filter(|r| r.get("trackName").and_then(Value::as_str).is_some_and(|t| letters(&simplify(t)) == wanted))
+            .filter_map(|r| Some((long(r), field(r, "syncedLyrics")?)))
+            .filter(|x| seen.insert(x.1))
+            .map(|(d, text)| (d, text, events(text)))
+            .collect();
+        let own: Vec<_> = synced.iter().map(|s| (all.iter().find(|x| x.1 == s.5).map_or(f64::MAX, |x| x.0), events(s.5))).collect();
+        let sure: Vec<bool> = own.iter().map(|(d, e)| all.iter().any(|x| (x.0 - d).abs() <= DURATION_TOLERANCE && versus(e, &x.2) == Some((true, false)))).collect();
+        for i in 0..synced.len() {
+            synced[i].1 = !sure[i] && (0..synced.len()).any(|k| sure[k] && versus(&own[i].1, &own[k].1).is_some_and(|v| !v.0));
+        }
+    }
+    synced.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)).then(b.3.total_cmp(&a.3)).then(a.4.total_cmp(&b.4)));
     if let Some(s) = synced.first() {
-        return Some(OnlineLyrics::of(s.4));
+        return Some(OnlineLyrics::of(s.5));
     }
     candidates.sort_by(|a, b| a.2.cmp(&b.2).then(a.1.total_cmp(&b.1)));
     if let Some(text) = candidates.iter().find_map(|c| plain_text(c.0)) {
