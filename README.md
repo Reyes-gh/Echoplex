@@ -63,6 +63,9 @@ Las instalaciones existentes (desde la 1.0.1) la encontrarán la próxima vez qu
 
 ## Versiones
 
+### 2.1.3
+- **Pantallas ultrapanorámicas**: en la vista completa, el fondo ya llega hasta abajo del todo; antes quedaba una franja oscura. Pasaba también en ventanas muy anchas o muy estrechas.
+
 ### 2.1.2
 - **La vista completa ya no parpadea ni se queda congelada en pantallas grandes** (4K): la portada y el fondo se volvían a cargar en cada fotograma sin parar.
 - **Gasta menos con la ventana grande**: en la vista completa solo se repinta lo que se mueve, y Artistas y la letra piden menos al procesador.

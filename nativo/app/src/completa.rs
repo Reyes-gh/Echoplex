@@ -140,6 +140,14 @@ pub fn coloca(v: &mut Ventana) {
     pon(v, boton, "ToolTip", t(if quiere { "Quitar la letra" } else { "Poner la letra" }));
     // aún sin medir: ocupa toda la ventana
     let (w, h) = v.cajas.get(&vista).map(|c| (c.sitio.w as f64, c.sitio.h as f64)).filter(|c| c.0 > 0.0).unwrap_or((v.tam.0 as f64 / v.escala as f64, v.tam.1 as f64 / v.escala as f64));
+    // el fondo llena la vista y se recorta a ella; al «respirar», ese recorte se mueve con él. Con la vista más del doble de ancha
+    // que de alta (o al revés), el centro de la portada queda fuera, y el recorte se apartaría del borde: ahí crece desde dentro
+    for n in ["FullBackdropA", "FullBackdropB"] {
+        let Some(i) = id(v, n) else { continue };
+        let k = v.cajas.get(&i).map(|c| c.sitio).filter(|s| s.w > 0.0 && s.h > 0.0).map_or(1.0, |s| s.w as f64 / s.h as f64);
+        let (x, y) = origen(w, h, k);
+        pon(v, i, "RenderTransformOrigin", t(format!("{x},{y}")));
+    }
     let (w, h) = (w - 96.0 - if letra { 80.0 } else { 0.0 }, h - 120.0);
     if w > 0.0 && h > 0.0 {
         let debajo = 330.0 + if quiere && !hay { 56.0 } else { 0.0 };
@@ -150,6 +158,11 @@ pub fn coloca(v: &mut Ventana) {
         pon(v, hueco, "Margin", t(format!("0,{},24,{}", (h * 0.36).max(40.0), (h * 0.6).max(120.0))));
     }
     v.a.cambia();
+}
+/// Desde dónde crece el fondo en una vista de ese tamaño. `k`: ancho entre alto de la portada.
+fn origen(w: f64, h: f64, k: f64) -> (f64, f64) {
+    let (ancho, alto) = (w.max(h * k), h.max(w / k));
+    ((w / ancho - 0.01).min(0.5), (h / alto - 0.01).min(0.5))
 }
 pub fn letra(v: &mut Ventana) {
     let x = !app().ajustes.borrow().full_view_lyrics;
@@ -253,4 +266,20 @@ pub fn quieto(v: &mut Ventana) {
     }
     let encima = v.dedo.abajo || ["FullChrome", "FullVolume"].iter().any(|n| id(v, n).is_some_and(|i| v.encima(i)));
     if encima { v.dentro_de(3000.0, hora::QUIETO) } else { mandos(v, false) }
+}
+
+#[cfg(test)]
+mod pruebas {
+    #[test]
+    fn el_fondo_llega_a_los_bordes() {
+        for (w, h) in [(1920.0, 1080.0), (3440.0, 1440.0), (5120.0, 1440.0), (900.0, 2000.0), (2376.0, 1135.0)] {
+            for k in [1.0, 1.78, 0.6] {
+                let (x, y) = super::origen(w, h, k);
+                let (cx, cy) = (x * f64::max(w, h * k), y * f64::max(h, w / k));
+                for s in [1.12, 1.26] { assert!(cx + (w - cx) * s >= w && cy + (h - cy) * s >= h, "{w}x{h} {k}"); }
+            }
+        }
+        // en las de siempre, desde el centro, como antes
+        assert_eq!(super::origen(1920.0, 1080.0, 1.0), (0.5, 0.5));
+    }
 }
