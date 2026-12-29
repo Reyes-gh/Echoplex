@@ -7,6 +7,7 @@
 mod casa;
 mod cuentas;
 pub mod imagenes;
+pub mod letra;
 pub mod linea;
 mod movil;
 mod musica;

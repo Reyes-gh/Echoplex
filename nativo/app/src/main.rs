@@ -9,6 +9,7 @@ mod completa;
 mod inteligente;
 mod ecualizador;
 mod letras;
+mod origen;
 mod mando;
 mod bandeja;
 mod marco;
@@ -621,7 +622,7 @@ impl Programa for Mando {
             "Mini_Click" => mini::abre(v),
             "InstallUpdate_Click" | "SkipUpdate_Click" | "DismissUpdate_Click" => actualiza::evento(v, maneja),
             "SidebarSplitter_DoubleClick" => if { let s = a.ajustes.borrow(); s.neoplex && s.neo_sidebar_fit } { marco::lateral_de_serie(v); v.atendido = true }
-            _ => if !volumen::evento(v, i, maneja) && !inteligente::evento(v, i, maneja) && !arrastrar::evento(self, v, i, maneja) { mini::evento(v, i, maneja); opciones::evento(v, i, que, maneja) }
+            _ => if !volumen::evento(v, i, maneja) && !inteligente::evento(v, i, maneja) && !origen::evento(v, maneja) && !arrastrar::evento(self, v, i, maneja) { mini::evento(v, i, maneja); opciones::evento(v, i, que, maneja) }
         }
         if maneja == "SidebarScroll_ScrollChanged" {
             marco::menu_fijo(v);
@@ -640,6 +641,9 @@ impl Programa for Mando {
         }
         if inteligente::abierta() {
             return inteligente::tecla(v, k);
+        }
+        if origen::abierta() {
+            return origen::tecla(v, k);
         }
         if volumen::tecla(v, k) {
             return true;
@@ -697,7 +701,7 @@ impl Programa for Mando {
     }
 
     fn acabada(&mut self, v: &mut Ventana, aviso: u32) {
-        if aviso == completa::CERRADA { completa::esconde(v) } else if aviso == inteligente::CERRADA { inteligente::destruye(v) } else { opciones::acabada(v, aviso) }
+        if aviso == completa::CERRADA { completa::esconde(v) } else if aviso == inteligente::CERRADA { inteligente::destruye(v) } else if aviso == origen::CERRADA { origen::destruye(v) } else { opciones::acabada(v, aviso) }
     }
     fn elegido(&mut self, v: &mut Ventana, que: &V) {
         let (V::Modelo(m), a) = (que, app()) else { return };

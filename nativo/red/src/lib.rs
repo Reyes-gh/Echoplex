@@ -36,7 +36,7 @@ pub use discord::DiscordPresence;
 pub use error::NetError;
 pub use library::{OnlineEntry, OnlineIndex, OnlineLibrary, OnlineSource};
 pub use log::OnlineLog;
-pub use lyrics::{OnlineLyrics, OnlineLyricsService};
+pub use lyrics::{Entry, OnlineLyrics, OnlineLyricsService};
 pub use net::{Config, Net, REPOSITORY, Sites};
 pub use scrobbler::{Accounts, LastFmSession, Listen, Quiet, Scrobbler, ScrobblerEvents, Service, lastfm_sign};
 pub use song::{Song, primary_artist};

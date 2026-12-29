@@ -5,6 +5,7 @@ use datos::ajustes::{de_ruta, poner_ruta};
 use datos::letras::Linea;
 use motor::arbol::{Modelo, V};
 use motor::ventana::Ventana;
+use union_echoplex::letra::Fuente;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -100,8 +101,11 @@ pub fn coloca(v: &mut Ventana, ms: f64) {
     v.dentro_de(ms, hora::LETRA);
 }
 
-/// Busca la de la canción que suena: primero la suya y, si se quiere, en internet.
+/// Busca la de la canción que suena, de donde toque.
 pub fn pide(v: &mut Ventana) {
+    busca(v, false);
+}
+fn busca(v: &mut Ventana, de_nuevo: bool) {
     let a = app();
     let l = &a.letras;
     l.turno.set(l.turno.get() + 1);
@@ -115,39 +119,30 @@ pub fn pide(v: &mut Ventana) {
     crate::completa::coloca(v);
     v.a.cambia();
     let Some(n) = a.actual.get() else { return };
-    let (ruta, nube) = a.con_biblioteca(|b| (b.ruta(n), crate::app::es_nube(b, n)));
+    let ruta = a.con_biblioteca(|b| b.ruta(n));
     l.desfase.set(de_ruta(&a.ajustes.borrow().lyric_offsets, &ruta).copied().unwrap_or(0.0));
     l.otra_vez.set(false);
-    let sigue = a.rep.la_siguiente().and_then(|s| a.nucleo.cancion_de(s)).map(|x| x.1).filter(|s| *s != n).and_then(|s| a.con_biblioteca(|b| (b.cancion(s).es(datos::cancion::marca::LEIDA)).then(|| (b.ruta(s), crate::app::es_nube(b, s)))));
-    let (turno, nucleo, buzon, internet) = (l.turno.get(), a.nucleo.clone(), a.buzon.clone(), a.ajustes.borrow().online_lyrics);
+    let sigue = a.rep.la_siguiente().and_then(|s| a.nucleo.cancion_de(s)).map(|x| x.1).filter(|s| *s != n).and_then(|s| a.con_biblioteca(|b| (b.cancion(s).es(datos::cancion::marca::LEIDA)).then(|| b.ruta(s))));
+    let (turno, nucleo, buzon) = (l.turno.get(), a.nucleo.clone(), a.buzon.clone());
     let _ = std::thread::Builder::new().name("letra".into()).stack_size(512 << 10).spawn(move || {
-        let suya = datos::letras::cargar(&ruta, nube, &nucleo.linea).filter(|v| !v.is_empty());
-        if suya.is_some() || !internet {
-            buzon.vuelve(move |v| llega(v, turno, suya, false, None));
-            if let (Some((ruta, nube)), true) = (sigue, internet) && datos::letras::cargar(&ruta, nube, &nucleo.linea).is_none_or(|v| v.is_empty()) {
-                let _ = nucleo.letra_de_internet(&ruta);
-            }
-            return;
-        }
-        buzon.vuelve(move |v| llega(v, turno, None, false, Some("Buscando la letra en LRCLIB…")));
-        let r = nucleo.letra_de_internet(&ruta);
+        let espera = buzon.clone();
+        let x = nucleo.letra(&ruta, de_nuevo, move |de| espera.vuelve(move |v| llega(v, turno, None, de, Some(if de == Fuente::Url { "Cargando la letra de tu URL…" } else { "Buscando la letra en LRCLIB…" }))));
         buzon.vuelve(move |v| {
-            let (l, nada, otra_vez) = match r { Ok(l) => (Some(l), None, true), Err((x, si)) => (None, Some(x), si) };
-            if app().letras.turno.get() == turno { app().letras.otra_vez.set(otra_vez); }
-            llega(v, turno, l, true, nada.as_deref())
+            if app().letras.turno.get() == turno { app().letras.otra_vez.set(x.otra_vez); }
+            llega(v, turno, Some(x.lineas), x.de, x.motivo.as_deref())
         });
-        // la de la siguiente, si no trae la suya: queda guardada y al empezar sale al momento
-        if let Some((ruta, nube)) = sigue && datos::letras::cargar(&ruta, nube, &nucleo.linea).is_none_or(|v| v.is_empty()) {
-            let _ = nucleo.letra_de_internet(&ruta);
+        // la de la siguiente, si es de fuera: queda guardada y al empezar sale al momento
+        if let Some(ruta) = sigue {
+            nucleo.adelantar_letra(&ruta);
         }
     });
 }
-fn llega(v: &mut Ventana, turno: u32, l: Option<Vec<Linea>>, de_internet: bool, estado: Option<&str>) {
+fn llega(v: &mut Ventana, turno: u32, l: Option<Vec<Linea>>, de: Fuente, estado: Option<&str>) {
     let a = app();
     if a.letras.turno.get() != turno {
         return;
     }
-    a.letras.pon(l, de_internet);
+    a.letras.pon(l, de == Fuente::Lrclib);
     *a.letras.estado.borrow_mut() = estado.map(Into::into);
     crate::completa::coloca(v);
     v.a.cambia();
@@ -156,10 +151,9 @@ fn llega(v: &mut Ventana, turno: u32, l: Option<Vec<Linea>>, de_internet: bool, 
 
 /// Olvida la guardada y pregunta ya.
 pub fn otra_vez(v: &mut Ventana) {
-    let a = app();
-    let Some(n) = a.actual.get().filter(|_| a.ajustes.borrow().online_lyrics) else { return };
-    a.nucleo.olvidar_letra(&a.con_biblioteca(|b| b.ruta(n)));
-    pide(v);
+    if app().ajustes.borrow().online_lyrics {
+        busca(v, true);
+    }
 }
 pub fn desfasa(v: &mut Ventana, segundos: f64) {
     let a = app();

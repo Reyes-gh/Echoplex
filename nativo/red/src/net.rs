@@ -206,13 +206,18 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
+    // cada uno el suyo: dos a la vez con el mismo archivo no se mezclan
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let mut f = std::fs::File::create(&tmp)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    drop(f);
-    std::fs::rename(&tmp, path)
+    tmp.push(format!(".{}.tmp", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    let write = || {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, path)
+    };
+    write().inspect_err(|_| _ = std::fs::remove_file(&tmp))
 }
 
 /// Un archivo de texto como lo lee .NET (con o sin marca de UTF-8).

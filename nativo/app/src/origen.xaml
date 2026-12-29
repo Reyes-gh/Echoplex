@@ -1,0 +1,105 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Name="OrigenHost" Grid.RowSpan="99" Grid.ColumnSpan="99" Background="#01000000" TextElement.Foreground="{DynamicResource TextBrush}" TextElement.FontFamily="{StaticResource UiFont}" TextElement.FontSize="14">
+<Grid.Resources>
+<Style x:Key="Elige" TargetType="ToggleButton">
+<Setter Property="Cursor" Value="Hand"/>
+<Setter Property="Focusable" Value="False"/>
+<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+<Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+<Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+<Grid Background="Transparent">
+<Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<Grid Width="18" Height="18" VerticalAlignment="Top" Margin="0,1,0,0">
+<Ellipse x:Name="Aro" Stroke="{DynamicResource Text3Brush}" StrokeThickness="1.5" Fill="Transparent"/>
+<Ellipse x:Name="Punto" Width="9" Height="9" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+</Grid>
+<ContentPresenter Grid.Column="1" Margin="12,0,0,0"/>
+</Grid>
+<ControlTemplate.Triggers>
+<Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Aro" Property="Stroke" Value="{DynamicResource AccentHoverBrush}"/></Trigger>
+<Trigger Property="IsChecked" Value="True"><Setter TargetName="Aro" Property="Stroke" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Punto" Property="Visibility" Value="Visible"/></Trigger>
+<Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+</ControlTemplate.Triggers>
+</ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style x:Key="Carta" TargetType="Border">
+<Setter Property="CornerRadius" Value="8"/>
+<Setter Property="BorderThickness" Value="1"/>
+<Setter Property="Padding" Value="14,11,10,11"/>
+<Setter Property="Margin" Value="0,0,0,8"/>
+<Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+</Style>
+<Style x:Key="Nombre" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+<Style x:Key="Dato" TargetType="TextBlock"><Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="0,3,0,0"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
+<Style x:Key="Nota" TargetType="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="0,2,0,0"/><Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
+</Grid.Resources>
+<Grid x:Name="OrigenCard" Width="600" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+<Border CornerRadius="10" Background="{DynamicResource PopupBrush}" Effect="{StaticResource PopupShadow}"/>
+<Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="24,20,12,20" RenderOptions.ClearTypeHint="Enabled">
+<DockPanel>
+<StackPanel DockPanel.Dock="Top" Margin="0,0,12,0">
+<TextBlock Text="De dónde sale la letra" FontSize="17" FontWeight="SemiBold"/>
+<TextBlock Text="{Binding Cancion}" ToolTip="{Binding Cancion}" FontSize="13" Foreground="{DynamicResource Text2Brush}" TextTrimming="CharacterEllipsis" Margin="0,5,0,16"/>
+</StackPanel>
+<StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,12,0">
+<Button Style="{StaticResource SecondaryButton}" Content="Cancelar" Click="Origen_Cancela" MinWidth="84"/>
+<Button Style="{StaticResource PrimaryButton}" Content="Guardar" Click="Origen_Guarda" Margin="8,0,0,0" MinWidth="84"/>
+</StackPanel>
+<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+<StackPanel Margin="0,0,12,0">
+
+<Border><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Carta}"><Style.Triggers><DataTrigger Binding="{Binding Es_archivo}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
+<DockPanel>
+<Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xEC50;" ToolTip="Mostrar el archivo en su carpeta" VerticalAlignment="Top" Margin="8,0,0,0" Visibility="{Binding VeArchivo}" Click="Origen_VeArchivo"/>
+<RadioButton Style="{StaticResource Elige}" GroupName="Origen" IsChecked="{Binding Es_archivo, Mode=TwoWay}" IsEnabled="{Binding HayArchivo}" ToolTip="{Binding ArchivoRuta}">
+<StackPanel>
+<TextBlock Style="{StaticResource Nombre}" Text="Archivo LRC"/>
+<TextBlock Style="{StaticResource Dato}" Text="{Binding ArchivoDato}"/>
+<TextBlock Style="{StaticResource Nota}" Text="{Binding ArchivoNota}" Visibility="{Binding ArchivoNota, Converter={StaticResource NullVis}}"/>
+</StackPanel>
+</RadioButton>
+</DockPanel>
+</Border>
+
+<Border><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Carta}"><Style.Triggers><DataTrigger Binding="{Binding Es_lrclib}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
+<DockPanel>
+<StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
+<Button Style="{StaticResource IconButton}" Content="&#xE895;" ToolTip="Volver a buscar en LRCLIB" Visibility="{Binding VeBuscar}" Click="Origen_Busca"/>
+<Button Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="Abrir en lrclib.net" Margin="2,0,0,0" Visibility="{Binding VeLrclib}" Click="Origen_VeLrclib"/>
+</StackPanel>
+<RadioButton Style="{StaticResource Elige}" GroupName="Origen" IsChecked="{Binding Es_lrclib, Mode=TwoWay}" IsEnabled="{Binding HayLrclib}">
+<StackPanel>
+<TextBlock Style="{StaticResource Nombre}" Text="LRCLIB"/>
+<TextBlock Style="{StaticResource Dato}" Text="{Binding LrclibDato}" ToolTip="{Binding LrclibDato}"/>
+<TextBlock Style="{StaticResource Nota}" Text="{Binding LrclibNota}" ToolTip="{Binding LrclibNota}" Visibility="{Binding LrclibNota, Converter={StaticResource NullVis}}"/>
+</StackPanel>
+</RadioButton>
+</DockPanel>
+</Border>
+
+<Border><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Carta}"><Style.Triggers><DataTrigger Binding="{Binding Es_url}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
+<StackPanel>
+<RadioButton Style="{StaticResource Elige}" GroupName="Origen" IsChecked="{Binding Es_url, Mode=TwoWay}">
+<StackPanel>
+<TextBlock Style="{StaticResource Nombre}" Text="Tu URL"/>
+<TextBlock Style="{StaticResource Dato}" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" Text="Un .lrc o .txt, o una canción de LRCLIB (lrclib.net/tracks/123). Manda sobre lo demás."/>
+</StackPanel>
+</RadioButton>
+<DockPanel Margin="30,9,4,0">
+<Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Height="34" Content="Cargar" Margin="8,0,0,0" x:Name="OrigenCarga" Click="Origen_Carga"/>
+<TextBox x:Name="OrigenUrl" Style="{StaticResource DialogBox}" Text="{Binding Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+</DockPanel>
+<TextBlock Text="{Binding UrlEstado}" FontSize="12" TextWrapping="Wrap" Margin="30,7,4,0" Visibility="{Binding UrlEstado, Converter={StaticResource NullVis}}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/><Style.Triggers><DataTrigger Binding="{Binding UrlMal}" Value="True"><Setter Property="Foreground" Value="#E03E3E"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+</StackPanel>
+</Border>
+
+<Border Height="176" Margin="0,4,0,0" CornerRadius="8" Background="{DynamicResource InputBrush}" Padding="14,0,4,0">
+<ScrollViewer x:Name="OrigenVista" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+<TextBlock Text="{Binding Vista}" FontSize="13" LineHeight="21" TextWrapping="Wrap" Margin="0,10,10,10" Foreground="{DynamicResource Text2Brush}"/>
+</ScrollViewer>
+</Border>
+</StackPanel>
+</ScrollViewer>
+</DockPanel>
+</Border>
+</Grid>
+</Grid>

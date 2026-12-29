@@ -1,6 +1,6 @@
 [package]
 name = "echoplex"
-version = "2.1.3"
+version = "2.1.4"
 edition = "2024"
 description = "Echoplex: reproductor de música"
 build = "build.rs"

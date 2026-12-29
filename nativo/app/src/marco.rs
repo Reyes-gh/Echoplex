@@ -323,7 +323,7 @@ pub fn mensaje(v: &mut Ventana, m: u32, w: WPARAM, l: LPARAM) -> Option<isize> {
         let _ = ScreenToClient(v.hwnd, &mut p);
         // los botones mandan sobre el borde que cambia el tamaño, y con el de maximizar Windows 11 enseña sus diseños
         let (x, y) = (p.x as f32 / v.escala, p.y as f32 / v.escala);
-        if y as f64 <= ALTO && !crate::mando::hay_dialogo() && !crate::inteligente::abierta() && let Some(c) = id(v, "CaptionButtons").filter(|c| v.a.visible(*c)) {
+        if y as f64 <= ALTO && !crate::mando::hay_dialogo() && !crate::inteligente::abierta() && !crate::origen::abierta() && let Some(c) = id(v, "CaptionButtons").filter(|c| v.a.visible(*c)) {
             let d = v.debajo(x, y);
             if d.contains(&c) {
                 return Some(if id(v, "MaxButton").is_some_and(|b| d.contains(&b)) { HTMAXBUTTON } else { HTCLIENT } as isize);
@@ -344,7 +344,7 @@ pub fn mensaje(v: &mut Ventana, m: u32, w: WPARAM, l: LPARAM) -> Option<isize> {
         }
     }
     let (x, y) = (p.x as f32 / v.escala, p.y as f32 / v.escala);
-    if y as f64 >= ALTO || crate::mando::hay_dialogo() || crate::inteligente::abierta() {
+    if y as f64 >= ALTO || crate::mando::hay_dialogo() || crate::inteligente::abierta() || crate::origen::abierta() {
         return Some(HTCLIENT as isize);
     }
     let n = v.a.nombres.de("WindowChrome.IsHitTestVisibleInChrome");

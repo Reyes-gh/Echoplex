@@ -13,7 +13,7 @@ use datos::biblioteca::TODA;
 use datos::busqueda::Consulta;
 use datos::cancion::marca;
 use datos::usuario::DatosUsuario;
-use datos::{fechas, letras, listas};
+use datos::{fechas, listas};
 use red::{Cancel, Listen};
 use std::borrow::Cow;
 use std::io;
@@ -275,7 +275,7 @@ impl m::Anfitrion for ParaMovil {
 
     fn letra(&self, ruta: &str) -> Option<Vec<Verso>> {
         let n = self.0.upgrade()?;
-        let v = n.letra(ruta)?;
+        let v = Some(n.letra(ruta, false, |_| {}).lineas).filter(|v| !v.is_empty())?;
         // positivo = la letra va antes
         let desfase = datos::ajustes::de_ruta(&tomar(&n.ajustes).lyric_offsets, ruta).copied().unwrap_or(0.0);
         let mover = |ms: u32| ms as i64 - (desfase * 1000.0).round() as i64;
@@ -299,43 +299,6 @@ impl m::Anfitrion for ParaMovil {
 }
 
 impl Nucleo {
-    /// La letra: la del archivo o el `.lrc` y, si está activado, la de internet. Puede tardar.
-    pub fn letra(&self, ruta: &str) -> Option<Vec<letras::Linea>> {
-        let (cancion, nube) = {
-            let b = self.biblioteca();
-            let i = b.buscar(ruta)?;
-            (para_red(&b, i), b.cancion(i).es(marca::NUBE))
-        };
-        let suya = letras::cargar(ruta, nube, &self.linea).filter(|v| !v.is_empty());
-        if suya.is_some() || !tomar(&self.ajustes).online_lyrics {
-            return suya;
-        }
-        let texto = self.letras.find(&cancion, &Cancel::new()).ok()?.text?;
-        Some(letras::leer(&texto)).filter(|v| !v.is_empty())
-    }
-
-    /// La que da internet de esa canción, y si no se encontró, el motivo y si se puede volver a preguntar ya.
-    pub fn letra_de_internet(&self, ruta: &str) -> Result<Vec<letras::Linea>, (String, bool)> {
-        let nada = || ("LRCLIB tampoco tiene la letra de esta canción".to_owned(), false);
-        let cancion = { let b = self.biblioteca(); para_red(&b, b.buscar(ruta).ok_or_else(nada)?) };
-        let x = self.letras.find(&cancion, &Cancel::new()).map_err(|_| nada())?;
-        if let Some(v) = x.text.map(|x| letras::leer(&x)).filter(|v| !v.is_empty()) {
-            return Ok(v);
-        }
-        Err(match x.error {
-            Some(e) => (e.into(), true),
-            None => (if x.instrumental { "Instrumental según LRCLIB".into() } else { nada().0 }, self.letras.next_lookup(&cancion).is_some()),
-        })
-    }
-
-    /// Que la letra de internet de esa canción se vuelva a preguntar.
-    pub fn olvidar_letra(&self, ruta: &str) {
-        let b = self.biblioteca();
-        if let Some(i) = b.buscar(ruta) {
-            self.letras.forget(&para_red(&b, i));
-        }
-    }
-
     // ---------- encender y apagar ----------
 
     fn clave_movil(self: &Arc<Self>) -> String {

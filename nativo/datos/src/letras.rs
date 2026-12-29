@@ -12,22 +12,29 @@ pub struct Linea {
     pub texto: String,
 }
 
+/// La letra que trae la canción.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Propia {
+    /// Su `.lrc`, si lo tiene (aunque esté vacío).
+    pub lrc: Option<String>,
+    pub lineas: Vec<Linea>,
+    /// La letra sale de sus etiquetas: no hay `.lrc` o está vacío.
+    pub de_etiquetas: bool,
+}
+
 /// La letra de una canción. `en_la_nube`: su archivo está solo en OneDrive, y mirar dentro lo descargaría.
-pub fn cargar(ruta: &str, en_la_nube: bool, linea: &dyn EnLinea) -> Option<Vec<Linea>> {
-    let lrc = if linea.es(ruta) {
-        linea.letra(ruta).and_then(|l| linea.leer_todo(&l))
-    } else {
-        buscar_lrc(ruta).and_then(|l| std::fs::read(del_disco(&l)).ok())
-    };
+pub fn cargar(ruta: &str, en_la_nube: bool, linea: &dyn EnLinea) -> Propia {
+    let en_linea = linea.es(ruta);
+    let lrc = if en_linea { linea.letra(ruta) } else { buscar_lrc(ruta) };
+    let bytes = lrc.as_ref().and_then(|l| if en_linea { linea.leer_todo(l) } else { std::fs::read(del_disco(l)).ok() });
+    let lineas = bytes.map(|b| leer(&descifrar(&b))).unwrap_or_default();
     // un .lrc vacío no tapa la letra de dentro
-    if let Some(l) = lrc.map(|b| leer(&descifrar(&b))).filter(|l| !l.is_empty()) {
-        return Some(l);
+    if !lineas.is_empty() || en_la_nube {
+        return Propia { lrc, lineas, de_etiquetas: false };
     }
-    if en_la_nube {
-        return None;
-    }
-    let mut o = crate::etiquetas::abrir(ruta, linea).ok()?;
-    crate::etiquetas::letra(&mut *o, ruta).filter(|t| !t.trim().is_empty()).map(|t| leer(&t))
+    let texto = crate::etiquetas::abrir(ruta, linea).ok().and_then(|mut o| crate::etiquetas::letra(&mut *o, ruta)).filter(|t| !t.trim().is_empty());
+    let lineas = texto.map(|t| leer(&t)).unwrap_or_default();
+    Propia { lrc, de_etiquetas: !lineas.is_empty(), lineas }
 }
 
 fn buscar_lrc(ruta: &str) -> Option<String> {
@@ -100,7 +107,18 @@ fn dato(l: &str) -> bool {
     l.strip_prefix('[').and_then(|r| r.strip_suffix(']')).and_then(|r| r.split_once(':')).is_some_and(|(k, _)| !k.is_empty() && k.bytes().all(|c| c.is_ascii_alphabetic()))
 }
 
+/// Lo más que se lee de una letra, en líneas y en letras de texto. La más larga que hay no llega a 100 KB; un archivo que no es
+/// una letra (o una línea con miles de tiempos, que repite su texto en cada uno) llenaría la memoria y pararía la ventana.
+const MAX_LINEAS: usize = 3000;
+const MAX_TEXTO: usize = 256 << 10;
+
 pub fn leer(texto: &str) -> Vec<Linea> {
+    let mut queda = MAX_TEXTO;
+    let mut cabe = |t: &str, van: usize| {
+        let si = van < MAX_LINEAS && t.len() <= queda;
+        queda -= if si { t.len() } else { 0 };
+        si
+    };
     let mut con: Vec<Linea> = Vec::new();
     let mut sin: Vec<Linea> = Vec::new();
     for cruda in texto.split('\n') {
@@ -128,21 +146,25 @@ pub fn leer(texto: &str) -> Vec<Linea> {
             }
         }
         if tiempos.is_empty() {
-            if !dato(l) {
+            // las vacías del principio no se enseñan
+            if !dato(l) && !(sin.is_empty() && l.is_empty()) && cabe(l, sin.len()) {
                 sin.push(Linea { ms: None, texto: l.to_string() });
             }
             continue;
         }
         resto.push_str(l.get(i..).unwrap_or(""));
         let t = resto.trim();
-        con.extend(tiempos.into_iter().map(|ms| Linea { ms: Some(ms), texto: t.to_string() }));
+        for ms in tiempos {
+            if !cabe(t, con.len()) {
+                break;
+            }
+            con.push(Linea { ms: Some(ms), texto: t.to_string() });
+        }
     }
     if !con.is_empty() {
         con.sort_by_key(|l| l.ms);
         return con;
     }
-    let vacias = sin.iter().take_while(|l| l.texto.is_empty()).count();
-    sin.drain(..vacias);
     sin
 }
 
@@ -156,6 +178,10 @@ mod pruebas {
         let c: Vec<_> = v.iter().map(|l| (l.ms.unwrap_or(0), l.texto.as_str())).collect();
         assert_eq!(c, [(5000, "Antes"), (12500, "Hola [x]"), (62500, "Hola [x]")]);
         assert_eq!(leer("\n\nuna\n\ndos").len(), 3);
+        // lo que no es una letra no llena la memoria
+        assert_eq!(leer(&format!("una{}", "\n".repeat(1 << 20))).len(), MAX_LINEAS);
+        let v = leer(&("[0:01]".repeat(100_000) + &"x".repeat(100_000)));
+        assert!(v.iter().map(|l| l.texto.len()).sum::<usize>() <= MAX_TEXTO && !v.is_empty());
         assert_eq!(descifrar(&[0xff, 0xfe, b'a', 0]), "a");
         assert_eq!(descifrar(&[b'a', 0xe9]), "aé");
     }

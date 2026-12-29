@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "echoplex"
-version = "2.1.3"
+version = "2.1.4"
 dependencies = [
  "audio",
  "datos",

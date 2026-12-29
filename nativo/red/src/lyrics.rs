@@ -9,6 +9,8 @@ use crate::net::{Net, read_text, retry_after};
 use crate::song::Song;
 use crate::text::{escape, hex, is_letter_or_digit, letters, lower, sha1, squeeze, strip_brackets};
 use crate::time::{self, DAY};
+use crate::url::Url;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -34,6 +36,35 @@ const DURATION_TOLERANCE: f64 = 2.0;
 /// rápidas piden 34-44 en todas sus subidas; 74 es la más rápida de una de ellas. Cantando normal no pasa de 15.
 const MAX_LETTERS_PER_SECOND: f64 = 74.0;
 
+/// Lo más grande que se baja de la dirección que pone el usuario: la letra más larga no llega a 100 KB.
+const MAX_BYTES: usize = 256 << 10;
+
+/// Lo que se tarda en volver a probar una dirección que no ha dado la letra, si no lo pide el usuario.
+const RETRY_URL: Duration = Duration::from_secs(5 * 60);
+
+/// La entrada de LRCLIB de la que sale una letra.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Entry {
+    pub id: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration: Option<f64>,
+}
+
+impl Entry {
+    fn of(rec: &Value) -> Option<Self> {
+        let text = |k: &str| rec.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+        Some(Entry { id: rec.get("id")?.as_i64()?, title: text("trackName"), artist: text("artistName"), album: text("albumName"), duration: rec.get("duration").and_then(Value::as_f64) })
+    }
+
+    /// Su página en LRCLIB.
+    pub fn page(&self) -> String {
+        format!("https://lrclib.net/tracks/{}", self.id)
+    }
+}
+
 /// Resultado de buscar una letra en internet.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OnlineLyrics {
@@ -44,11 +75,16 @@ pub struct OnlineLyrics {
     pub error: Option<&'static str>,
     /// Alguna búsqueda no respondió: puede haber una letra mejor, así que no se da por definitiva.
     pub partial: bool,
+    /// De qué entrada sale (`None`: se guardó antes de que se apuntara; ver [`OnlineLyricsService::identify`]).
+    pub entry: Option<Entry>,
 }
 
 impl OnlineLyrics {
     fn of(text: impl Into<Arc<str>>) -> Self {
         OnlineLyrics { text: Some(text.into()), ..Default::default() }
+    }
+    fn from(self, entry: Option<Entry>) -> Self {
+        OnlineLyrics { entry, ..self }
     }
 }
 
@@ -58,6 +94,8 @@ type Pending = Arc<(Mutex<Option<OnlineLyrics>>, Condvar)>;
 pub struct OnlineLyricsService {
     net: Arc<Net>,
     pending: Mutex<HashMap<String, Pending>>,
+    /// Las direcciones que no han dado la letra: cuándo y por qué.
+    failed: Mutex<HashMap<String, (Instant, String)>>,
 }
 
 pub(crate) fn cache_key(path: &str) -> String {
@@ -74,7 +112,7 @@ fn fresh_since(file: &Path) -> Option<i64> {
 
 impl OnlineLyricsService {
     pub fn new(net: Arc<Net>) -> Arc<Self> {
-        Arc::new(OnlineLyricsService { net, pending: Mutex::default() })
+        Arc::new(OnlineLyricsService { net, pending: Mutex::default(), failed: Mutex::default() })
     }
 
     /// «lyrics6»: las guardadas con la búsqueda de antes (que a veces cogía una con los tiempos mal) se vuelven a buscar; hasta
@@ -139,20 +177,20 @@ impl OnlineLyricsService {
     /// Caché por canción: `.lrc` letra sincronizada (definitiva); `.txt` solo texto y `.none` nada o instrumental, que se
     /// vuelven a consultar pasada una semana por si alguien sube la versión sincronizada; `.part` lo encontrado cuando alguna
     /// búsqueda no respondió, que se enseña pero se vuelve a buscar la próxima vez. Las cachés antiguas guardaban también
-    /// texto sin tiempos en `.lrc`: esas se vuelven a buscar.
+    /// texto sin tiempos en `.lrc`: esas se vuelven a buscar. `.json`, de qué entrada de LRCLIB sale.
     fn find_core(&self, song: &Song, key: &str) -> OnlineLyrics {
         let (synced, plain, none, part) = (self.file(key, ".lrc"), self.file(key, ".txt"), self.file(key, ".none"), self.file(key, ".part"));
         let mut stale: Option<String> = None; // letra ya guardada pero no definitiva: se usa si no aparece nada mejor
         let mut stale_partial = false;
         if let Ok(text) = read_text(&synced) {
             if is_synced(&text) {
-                return OnlineLyrics::of(text);
+                return OnlineLyrics::of(text).from(self.entry(key));
             }
             stale = Some(text);
         }
         if let Ok(text) = read_text(&plain) {
             if fresh_since(&plain).is_some() {
-                return OnlineLyrics::of(text);
+                return OnlineLyrics::of(text).from(self.entry(key));
             }
             stale.get_or_insert(text);
         }
@@ -170,17 +208,103 @@ impl OnlineLyricsService {
         // sin etiquetas leídas (canción aún en la nube) el título y el artista son provisionales: se espera a tenerlas
         let title = song.title.trim();
         if !song.metadata_loaded || title.is_empty() {
-            return stale.map(OnlineLyrics::of).unwrap_or_default();
+            return stale.map(|s| OnlineLyrics::of(s).from(self.entry(key))).unwrap_or_default();
         }
         let Ok(mut result) = self.lookup(title, song.primary_artist(), song.album.trim(), song.duration) else {
-            return stale.map(OnlineLyrics::of).unwrap_or(OnlineLyrics { error: Some("No se pudo conectar con LRCLIB"), ..Default::default() });
+            return stale.map(|s| OnlineLyrics::of(s).from(self.entry(key))).unwrap_or(OnlineLyrics { error: Some("No se pudo conectar con LRCLIB"), ..Default::default() });
         };
         if let (None, Some(s)) = (&result.text, stale) {
-            result = OnlineLyrics { partial: result.partial || stale_partial, ..OnlineLyrics::of(s) };
+            result = OnlineLyrics { partial: result.partial || stale_partial, entry: self.entry(key), ..OnlineLyrics::of(s) };
         }
         // sin caché, se volverá a preguntar la próxima vez
         let _ = self.save(&result, &synced, &plain, &none, &part);
+        self.save_entry(key, result.entry.as_ref().filter(|_| result.text.is_some()));
         result
+    }
+
+    fn entry(&self, key: &str) -> Option<Entry> {
+        self.known_entry(key)?
+    }
+
+    /// Lo apuntado de la letra guardada (`Some(None)`: se preguntó y no sale de ninguna entrada). Si la letra es más nueva, la
+    /// guardó una versión que no lo apuntaba: no vale.
+    fn known_entry(&self, key: &str) -> Option<Option<Entry>> {
+        let time = |ext: &str| std::fs::metadata(self.file(key, ext)).and_then(|m| m.modified()).ok();
+        let own = time(".json")?;
+        if [".lrc", ".txt", ".part"].iter().any(|x| time(x).is_some_and(|t| t > own)) {
+            return None;
+        }
+        serde_json::from_slice(&std::fs::read(self.file(key, ".json")).ok()?).ok()
+    }
+
+    fn save_entry(&self, key: &str, entry: Option<&Entry>) {
+        let file = self.file(key, ".json");
+        let _ = match entry.and_then(|e| serde_json::to_vec(e).ok()) {
+            Some(b) => crate::net::write_atomic(&file, &b),
+            None => std::fs::remove_file(&file),
+        };
+    }
+
+    /// De qué entrada sale una letra guardada antes de que se apuntara: se vuelve a preguntar y se mira cuál tiene ese mismo
+    /// texto. La letra no se cambia.
+    pub fn identify(&self, song: &Song, text: &str) -> Option<Entry> {
+        let title = song.title.trim();
+        if !song.metadata_loaded || title.is_empty() {
+            return None;
+        }
+        let key = cache_key(&song.path);
+        let file = self.file(&key, ".json");
+        // ya se preguntó hace poco y no salía
+        if fresh_since(&file).is_some() && self.known_entry(&key) == Some(None) {
+            return None;
+        }
+        let (pool, partial) = self.pool(title, song.primary_artist(), song.album.trim(), song.duration).ok()?;
+        let same = |r: &&Value| field(r, "syncedLyrics").is_some_and(|t| t.trim() == text.trim()) || plain_text(r).is_some_and(|t| t.trim() == text.trim());
+        // la misma letra puede estar subida en varios discos: antes, la que se elegiría ahora
+        let chosen = best(&pool, title, song.album.trim(), song.duration).filter(|b| b.text.as_deref().is_some_and(|t| t.trim() == text.trim())).and_then(|b| b.entry);
+        let entry = chosen.or_else(|| pool.iter().find(same).and_then(Entry::of));
+        // mientras se preguntaba ha podido cambiar la letra guardada
+        let current = [".lrc", ".txt", ".part"].iter().any(|x| read_text(&self.file(&key, x)).is_ok_and(|t| t == text));
+        if current && (entry.is_some() || !partial) {
+            let _ = crate::net::write_atomic(&file, &serde_json::to_vec(&entry).unwrap_or_default());
+        }
+        entry
+    }
+
+    /// Lo que hay en la dirección que ha puesto el usuario: un archivo de letra o una entrada de LRCLIB. Se guarda y no se
+    /// vuelve a bajar salvo con `again`; si entonces no responde, vale lo guardado. El error es para enseñárselo.
+    pub fn from_url(&self, address: &str, again: bool, ct: &Cancel) -> Result<Vec<u8>, String> {
+        let url = direct_url(&self.net.cfg.sites.lrclib, address).ok_or("Eso no es una dirección web.")?;
+        let file = self.file(&cache_key(&url), ".url");
+        let saved = std::fs::read(&file).ok();
+        if let Some(b) = saved.as_ref().filter(|_| !again) {
+            return Ok(b.clone());
+        }
+        if let Some((_, why)) = lock(&self.failed).get(&url).filter(|f| !again && f.0.elapsed() < RETRY_URL) {
+            return Err(why.clone());
+        }
+        let got = self.download(&url, saved, ct);
+        let mut failed = lock(&self.failed);
+        match &got {
+            Ok(bytes) => {
+                failed.remove(&url);
+                // sin guardarla, se volverá a bajar la próxima vez
+                let _ = crate::net::write_atomic(&file, bytes);
+            }
+            Err(why) => _ = failed.insert(url, (Instant::now(), why.clone())),
+        }
+        got
+    }
+
+    fn download(&self, url: &str, saved: Option<Vec<u8>>, ct: &Cancel) -> Result<Vec<u8>, String> {
+        let until = Instant::now() + LIMIT;
+        let got = self.net.send(Request::get(url), ct, until).and_then(|mut r| if r.ok() { Ok((r.media_type(), r.bytes(MAX_BYTES, Some(until)))) } else { Err(NetError::Status(r.status)) });
+        match got {
+            Ok((kind, Ok(b))) => lyrics_in(kind.as_deref(), b),
+            Ok((_, Err(NetError::Message(..)))) => Err("Eso es demasiado grande para ser una letra.".into()),
+            Err(NetError::Status(s)) => Err(format!("Esa dirección no da la letra (error {s}).")),
+            _ => saved.ok_or_else(|| "No se pudo conectar con esa dirección.".into()),
+        }
     }
 
     fn save(&self, r: &OnlineLyrics, synced: &Path, plain: &Path, none: &Path, part: &Path) -> std::io::Result<()> {
@@ -212,7 +336,15 @@ impl OnlineLyricsService {
     /// «Reintentar búsqueda»: olvida lo guardado de esta canción (también una letra que no era la suya) para preguntar ya.
     pub fn forget(&self, song: &Song) {
         let key = cache_key(&song.path);
-        for ext in [".none", ".txt", ".lrc", ".part"] {
+        // la que se esté buscando se guardaría después de borrarla
+        let task = lock(&self.pending).get(&key).cloned();
+        if let Some(t) = task {
+            let mut done = lock(&t.0);
+            while done.is_none() {
+                done = wait_until(&t.1, done, None).0;
+            }
+        }
+        for ext in [".none", ".txt", ".lrc", ".part", ".json"] {
             let _ = std::fs::remove_file(self.file(&key, ext));
         }
         let _ = std::fs::remove_file(self.old_file(&key));
@@ -222,6 +354,13 @@ impl OnlineLyricsService {
     /// con las palabras del álbum y solo la canción, y se elige entre todo ([`best`]). Si una búsqueda no responde (LRCLIB a
     /// veces está saturado), cuentan las demás, pero lo elegido no se da por definitivo.
     fn lookup(&self, title: &str, artist: &str, album: &str, duration: Option<f64>) -> Result<OnlineLyrics, NetError> {
+        let (pool, partial) = self.pool(title, artist, album, duration)?;
+        let found = best(&pool, title, album, duration).unwrap_or_default();
+        Ok(OnlineLyrics { partial, ..found })
+    }
+
+    /// Todo lo que sale en las búsquedas, y si faltó alguna por responder.
+    fn pool(&self, title: &str, artist: &str, album: &str, duration: Option<f64>) -> Result<(Vec<Value>, bool), NetError> {
         let urls = lookup_urls(&self.net.cfg.sites.lrclib, title, artist, album, duration);
         let results: Vec<Mutex<Option<Vec<Value>>>> = urls.iter().map(|_| Mutex::new(None)).collect();
         let next = AtomicUsize::new(0);
@@ -243,10 +382,7 @@ impl OnlineLyricsService {
         if failed == results.len() {
             return Err(NetError::msg("LRCLIB no responde"));
         }
-        let pool: Vec<Value> = results.into_iter().flatten().flatten().collect();
-        let mut found = best(&pool, title, album, duration).unwrap_or_default();
-        found.partial = failed > 0;
-        Ok(found)
+        Ok((results.into_iter().flatten().flatten().collect(), failed > 0))
     }
 
     /// Lo que devuelve una petición a LRCLIB (la exacta, una entrada o ninguna si no la tiene; una búsqueda, la lista), o
@@ -279,6 +415,40 @@ impl OnlineLyricsService {
         }
         None
     }
+}
+
+/// La dirección de la que se baja: la de una canción en la web de LRCLIB (`lrclib.net/tracks/123`), la de sus datos.
+pub(crate) fn direct_url(api: &str, address: &str) -> Option<String> {
+    let a = address.trim();
+    // sin el «https://» solo vale lo que parece una dirección
+    let full = if a.contains("://") { a.to_owned() } else { format!("https://{a}") };
+    let url = Url::parse(&full).filter(|u| a.contains("://") || (u.host.contains('.') && !a.contains(char::is_whitespace)))?;
+    if url.is_host("lrclib.net") || url.is_host("www.lrclib.net") {
+        let path = url.target();
+        let path = path.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/');
+        let id = ["/tracks/", "/api/get/"].iter().find_map(|p| path.strip_prefix(p)).filter(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_digit()));
+        if let Some(id) = id {
+            return Some(format!("{api}/get/{id}"));
+        }
+    }
+    Some(full)
+}
+
+/// La letra que hay en lo bajado, o por qué no la hay.
+fn lyrics_in(kind: Option<&str>, b: Vec<u8>) -> Result<Vec<u8>, String> {
+    let text = String::from_utf8_lossy(&b[..b.len().min(4096)]).trim_start_matches(['\u{feff}', ' ', '\r', '\n', '\t']).to_ascii_lowercase();
+    if kind == Some("text/html") || text.starts_with("<!doctype") || text.starts_with("<html") {
+        return Err("Eso es una página web, no una letra. Tiene que ser la dirección de un .lrc o .txt, o de una canción de lrclib.net.".into());
+    }
+    if text.starts_with(['{', '[']) && let Ok(v) = serde_json::from_slice::<Value>(b.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&b)) {
+        let recs = match v { Value::Array(a) => a, v => vec![v] };
+        return recs.iter().find_map(|r| field(r, "syncedLyrics").map(str::to_owned).or_else(|| plain_text(r))).map(String::into_bytes).ok_or_else(|| "Ahí no hay ninguna letra.".into());
+    }
+    // en UTF-16 sí hay ceros
+    if b.contains(&0) && !b.starts_with(&[0xff, 0xfe]) && !b.starts_with(&[0xfe, 0xff]) {
+        return Err("Eso no es un archivo de texto.".into());
+    }
+    if text.trim().is_empty() { Err("Ahí no hay ninguna letra.".into()) } else { Ok(b) }
 }
 
 /// Las búsquedas que se hacen. Cada una de LRCLIB devuelve solo una parte de las entradas (unas 20), y la buena puede estar
@@ -477,7 +647,7 @@ pub(crate) fn best(pool: &[Value], title: &str, album: &str, duration: Option<f6
             let events = events(text);
             // el segundo de la última línea con texto
             let last = events.iter().rev().find(|e| !e.1.is_empty())?.0;
-            (last > 0.0).then(|| (impossible(&events, duration), false, other, last, diff, text))
+            (last > 0.0).then(|| (impossible(&events, duration), false, other, last, diff, text, r))
         })
         .collect();
     if synced.len() > 1 {
@@ -499,11 +669,11 @@ pub(crate) fn best(pool: &[Value], title: &str, album: &str, duration: Option<f6
     }
     synced.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)).then(b.3.total_cmp(&a.3)).then(a.4.total_cmp(&b.4)));
     if let Some(s) = synced.first() {
-        return Some(OnlineLyrics::of(s.5));
+        return Some(OnlineLyrics::of(s.5).from(Entry::of(s.6)));
     }
     candidates.sort_by(|a, b| a.2.cmp(&b.2).then(a.1.total_cmp(&b.1)));
-    if let Some(text) = candidates.iter().find_map(|c| plain_text(c.0)) {
-        return Some(OnlineLyrics::of(text));
+    if let Some((text, r)) = candidates.iter().find_map(|c| Some((plain_text(c.0)?, c.0))) {
+        return Some(OnlineLyrics::of(text).from(Entry::of(r)));
     }
     candidates.iter().any(|c| c.0.get("instrumental") == Some(&Value::Bool(true))).then(|| OnlineLyrics { instrumental: true, ..Default::default() })
 }

@@ -258,6 +258,8 @@ fn letras() {
     let files: Vec<Value> = std::fs::read_dir(service.cache_dir())
         .unwrap()
         .flatten()
+        // de qué entrada sale: la de C# no lo guardaba
+        .filter(|e| e.path().extension().is_none_or(|x| x != "json"))
         .map(|e| json!([e.file_name().to_str(), std::fs::read_to_string(e.path()).unwrap()]))
         .collect();
     assert_eq!(json!(files), want[5]);

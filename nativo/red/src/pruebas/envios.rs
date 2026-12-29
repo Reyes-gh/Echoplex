@@ -178,6 +178,78 @@ fn letras_con_lrclib_saturado() {
     assert_eq!(lock(&f.log).len(), n);
 }
 
+#[test]
+fn de_que_cancion_es_la_letra() {
+    let lrc = "[00:10.00] una\n[00:20.00] dos";
+    let f = serve(move |req, s| {
+        let rec = json!({ "id": 7, "trackName": "Tema Falso", "artistName": "Grupo", "albumName": "Disco Uno", "duration": 180, "syncedLyrics": lrc });
+        if req.target.contains("/get?") { json_reply(s, req, 404, json!({})) } else { json_reply(s, req, 200, json!([rec])) }
+    });
+    let dir = Dir::new();
+    let service = OnlineLyricsService::new(net(&dir, f.port));
+    let ct = Cancel::new();
+    let want = Some(crate::Entry { id: 7, title: "Tema Falso".into(), artist: "Grupo".into(), album: "Disco Uno".into(), duration: Some(180.0) });
+    assert_eq!(service.find(&song(), &ct).unwrap().entry, want);
+    // lo dice también la guardada, sin volver a preguntar
+    let n = lock(&f.log).len();
+    assert_eq!(service.find(&song(), &ct).unwrap().entry, want);
+    assert_eq!(lock(&f.log).len(), n);
+    // una guardada por una versión anterior no lo dice: se busca cuál es, y queda apuntado
+    for x in std::fs::read_dir(service.cache_dir()).unwrap().flatten().filter(|x| x.path().extension().is_some_and(|e| e == "json")) {
+        std::fs::remove_file(x.path()).unwrap();
+    }
+    assert_eq!(service.find(&song(), &ct).unwrap().entry, None);
+    assert_eq!(service.identify(&song(), "[00:01.00] otra"), None);
+    assert_eq!(service.identify(&song(), lrc), want);
+    assert_eq!(service.find(&song(), &ct).unwrap().entry, want);
+    service.forget(&song());
+    assert_eq!(std::fs::read_dir(service.cache_dir()).unwrap().count(), 0);
+}
+
+#[test]
+fn letra_de_una_direccion() {
+    let down = Arc::new(AtomicU32::new(0));
+    let d = down.clone();
+    let f = serve(move |req, s| match req.target.as_str() {
+        _ if d.load(SeqCst) == 1 => reply(s, req, 500, "", b""),
+        t if t.ends_with("/a.lrc") => reply(s, req, 200, "Content-Type: text/plain\r\n", b"[00:01.00] hola"),
+        t if t.ends_with("/api/get/12") => json_reply(s, req, 200, json!({ "id": 12, "syncedLyrics": "[00:02.00] dos", "plainLyrics": "dos" })),
+        t if t.ends_with("/lista.json") => json_reply(s, req, 200, json!([{ "id": 1, "syncedLyrics": null, "plainLyrics": null }, { "id": 2, "plainLyrics": "sola" }])),
+        t if t.ends_with("/web") => reply(s, req, 200, "Content-Type: text/html; charset=utf-8\r\n", b"<p>letra</p>"),
+        t if t.ends_with("/foto") => reply(s, req, 200, "", b"\x89PNG\0\0"),
+        t if t.ends_with("/vacia") => reply(s, req, 200, "", b"\r\n "),
+        t if t.ends_with("/enorme") => reply(s, req, 200, "", &vec![b'a'; 300 << 10]),
+        _ => reply(s, req, 404, "", b""),
+    });
+    let dir = Dir::new();
+    let service = OnlineLyricsService::new(net(&dir, f.port));
+    let at = |p: &str| format!("http://127.0.0.1:{}/{p}", f.port);
+    let get = |u: &str, again: bool| service.from_url(u, again, &Cancel::new()).map(|b| String::from_utf8(b).unwrap());
+    assert_eq!(get(&at("a.lrc"), false).unwrap(), "[00:01.00] hola");
+    // la página de una canción en LRCLIB, con o sin https://
+    for u in ["https://lrclib.net/tracks/12", " lrclib.net/tracks/12/ ", "https://www.lrclib.net/api/get/12?x=1"] {
+        assert_eq!(get(u, true).unwrap(), "[00:02.00] dos", "{u}");
+    }
+    assert_eq!(get(&at("lista.json"), false).unwrap(), "sola");
+    for (p, why) in [("web", "página web"), ("foto", "archivo de texto"), ("vacia", "ninguna letra"), ("nada", "error 404"), ("enorme", "demasiado grande")] {
+        assert!(get(&at(p), false).unwrap_err().contains(why), "{p}");
+        // lo que acaba de fallar no se vuelve a pedir solo
+        let n = lock(&f.log).len();
+        assert!(get(&at(p), false).unwrap_err().contains(why), "{p}");
+        assert_eq!(lock(&f.log).len(), n, "{p}");
+        assert!(get(&at(p), true).is_err() && lock(&f.log).len() > n, "{p}");
+    }
+    for u in ["", "hola", "ftp://x.test/a.lrc", "C:\\letras\\a.lrc"] {
+        assert_eq!(get(u, false).unwrap_err(), "Eso no es una dirección web.", "{u}");
+    }
+    // guardada, no se vuelve a bajar; pidiéndolo sí, y si está caído lo dice
+    down.store(1, SeqCst);
+    let n = lock(&f.log).len();
+    assert_eq!(get(&at("a.lrc"), false).unwrap(), "[00:01.00] hola");
+    assert_eq!(lock(&f.log).len(), n);
+    assert!(get(&at("a.lrc"), true).unwrap_err().contains("error 500"));
+}
+
 struct Library {
     songs: Vec<Song>,
     found: Mutex<Vec<(String, u32)>>,

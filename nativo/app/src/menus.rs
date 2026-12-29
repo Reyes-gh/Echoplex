@@ -144,6 +144,7 @@ pub fn canciones(v: &mut Ventana, ns: Vec<u32>, indice: Option<usize>, en_tabla:
             let r = if en_linea(&ruta) { app().nucleo.linea.0.web_url(&ruta).unwrap_or_else(|| ruta.clone()) } else { ruta.clone() };
             if mando::copia(x, &r) { toast(x, "Ruta copiada") }
         });
+        m.pon("Letra…", "\u{E8BD}", move |x| crate::origen::abre(x, n));
         m.pon("Detalles", "\u{E946}", move |x| {
             if app().actual.get() != Some(n) { app().suena_cancion(n); }
             mando::pestana(x, "info", true);

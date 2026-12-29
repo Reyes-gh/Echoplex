@@ -119,6 +119,10 @@ ajustes! {
     custom_covers: Option<PorRuta<String>> = None,
     /// Desfase de la letra por canción, en segundos (positivo = la letra va antes).
     lyric_offsets: Option<PorRuta<f64>> = None,
+    /// De dónde sale la letra de una canción si no es lo de siempre (la suya y, si no tiene, LRCLIB): lrclib o url.
+    lyric_sources: Option<PorRuta<String>> = None,
+    /// La dirección de la letra puesta a mano, por canción (se conserva aunque se use otra).
+    lyric_urls: Option<PorRuta<String>> = None,
     show_big_cover: bool = false,
     only_local_folders: bool = false,
     folder_favorites_only: bool = false,

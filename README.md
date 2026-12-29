@@ -63,6 +63,10 @@ Las instalaciones existentes (desde la 1.0.1) la encontrarán la próxima vez qu
 
 ## Versiones
 
+### 2.1.4
+- **Elegir de dónde sale la letra**: clic derecho en una canción → **Letra…**. Se ve su archivo `.lrc`, qué canción ha cogido de LRCLIB (título, artista, álbum y duración) y un espacio para poner una dirección propia, que manda sobre las demás: un `.lrc` o `.txt`, o una canción de lrclib.net. La letra de cada opción se ve antes de guardar.
+- **Archivos de letra dañados o enormes**: ya no llenan la memoria ni paran la ventana.
+
 ### 2.1.3
 - **Pantallas ultrapanorámicas**: en la vista completa, el fondo ya llega hasta abajo del todo; antes quedaba una franja oscura. Pasaba también en ventanas muy anchas o muy estrechas.
 
@@ -269,7 +273,7 @@ Las instalaciones existentes (desde la 1.0.1) la encontrarán la próxima vez qu
 - El interruptor claro/oscuro (`Ctrl+D`) vuelve también al último tema **claro** elegido, no siempre al Claro.
 
 ### 1.0.9
-- **Letras de internet (LRCLIB)**, desactivadas por defecto: si una canción no tiene `.lrc` ni letra incrustada, se busca en [lrclib.net](https://lrclib.net), con tiempos por línea para saltar con un clic. Se activa en *Ajustes → Letras* o abajo en la pestaña *Letra* del panel derecho. Solo se envían artista, título, álbum y duración; lo encontrado se guarda en `%LocalAppData%\Echoplex\lyrics` (nunca en la carpeta de música).
+- **Letras de internet (LRCLIB)**, desactivadas por defecto: si una canción no tiene `.lrc` ni letra incrustada, se busca en [lrclib.net](https://lrclib.net), con tiempos por línea para saltar con un clic. Se activa en *Ajustes → Letras* o abajo en la pestaña *Letra* del panel derecho. Solo se envían artista, título, álbum y duración; lo encontrado se guarda en `%LocalAppData%\Echoplex\lyrics` (nunca en la carpeta de música). Con clic derecho en una canción → **Letra…** se ve de qué canción de LRCLIB ha salido y se puede elegir otra, su `.lrc` o una dirección propia.
 - **Botones laterales del ratón** para ir atrás y adelante entre páginas, como en el navegador (además de las flechas y `Alt+←` / `Alt+→`).
 - **Explorar → Carpetas**: galería de carátulas como la de álbumes, con las carpetas de primer nivel ordenadas por nombre (las de varios discos, con su mosaico).
 - **Más carátulas encontradas**: si un álbum no tiene imagen y su primera canción está solo en OneDrive, se usa la portada incrustada de otra canción del álbum que esté en el PC (tarjetas de álbum, canción y playlist, y reproductor).
